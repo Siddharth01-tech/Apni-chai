@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { allChaiProducts, getProductBySlugOrId } from '../data/products';
-import { useAuth } from '../context/useAuth';
 
 const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
 
@@ -15,8 +14,6 @@ const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_UR
  * - Seamless integration with backend Cart API (/api/v1/cart) & parent toast
  */
 export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
-  const { token, isAuthenticated } = useAuth();
-
   // Find product from local rich dataset
   const baseProduct = useMemo(() => {
     return getProductBySlugOrId(slug);
@@ -104,32 +101,7 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
       },
     };
 
-    // If authenticated, sync with backend Cart API
-    if (isAuthenticated && token && product.backendId) {
-      try {
-        await fetch(`${API_BASE}/api/v1/cart`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            productId: product.backendId,
-            size: selectedSize,
-            quantity,
-            customization: {
-              sugar: selectedSugar,
-              milk: selectedMilk,
-              spiceLevel: selectedSpice,
-            },
-          }),
-        });
-      } catch (err) {
-        console.warn('Backend cart sync non-fatal warning:', err);
-      }
-    }
-
-    // Call parent handler to update badge & trigger toast
+    // Call cart handler to sync state, update badge & trigger toast
     if (onAddToCart) {
       onAddToCart(cartItemPayload);
     }

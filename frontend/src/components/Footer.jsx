@@ -79,6 +79,13 @@ export default function Footer({ onNavigate }) {
               Menu
             </a>
             <a
+              href="/cart"
+              onClick={(e) => handleLink('/cart', e)}
+              className="text-sm text-white/90 hover:text-white transition-colors duration-200"
+            >
+              Cart
+            </a>
+            <a
               href="/about"
               onClick={(e) => handleLink('/about', e)}
               className="text-sm text-white/90 hover:text-white transition-colors duration-200"

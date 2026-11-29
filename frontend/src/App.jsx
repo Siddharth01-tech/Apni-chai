@@ -1,22 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
+import { CartProvider } from './context/CartContext';
+import { useCart } from './context/useCart';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Auth from './pages/Auth';
 import Menu from './pages/Menu';
 import ProductDetail from './pages/ProductDetail';
+import Cart from './pages/Cart';
 
 /**
  * Apni Chai Frontend Application:
- * - AuthProvider state management for user login/signup
- * - Routing between Home, Chai Menu (/menu), and Product Details (/menu/:slug)
+ * - AuthProvider & CartProvider state management
+ * - Routing between Home, Chai Menu (/menu), Product Details (/menu/:slug), and Cart (/cart)
  * - Dedicated Sign In / Sign Up page (/login, /signup) matching reference design
  * - Dynamic URL state synchronization (popstate support)
- * - Cart count and toast feedback
+ * - Real-time Cart synchronization & toast feedback
  */
 function MainApp() {
-  const [cartCount, setCartCount] = useState(0);
+  const { itemCount, addToCart } = useCart();
   const [toastMessage, setToastMessage] = useState(null);
   const [currentPath, setCurrentPath] = useState(() => {
     return typeof window !== 'undefined' ? window.location.pathname : '/';
@@ -40,8 +43,7 @@ function MainApp() {
   };
 
   const handleAddToCart = (productOrItem) => {
-    const qty = productOrItem?.quantity || 1;
-    setCartCount((prev) => prev + qty);
+    addToCart(productOrItem);
     const itemName = productOrItem?.name || productOrItem?.product?.name || 'Chai';
     const sizePart = productOrItem?.sizeLabel ? ` (${productOrItem.sizeLabel})` : '';
     setToastMessage(`Added ${itemName}${sizePart} to your order!`);
@@ -83,6 +85,15 @@ function MainApp() {
       );
     }
 
+    // Shopping Cart Page: /cart
+    if (currentPath === '/cart' || currentPath.startsWith('/cart')) {
+      return (
+        <Cart
+          onNavigate={navigate}
+        />
+      );
+    }
+
     // Default: Home Page
     return (
       <Home
@@ -109,7 +120,7 @@ function MainApp() {
       )}
 
       {/* Navigation Bar */}
-      <Navbar cartCount={cartCount} onNavigate={navigate} currentPath={currentPath} />
+      <Navbar cartCount={itemCount} onNavigate={navigate} currentPath={currentPath} />
 
       {/* Main Page Content */}
       <main className="flex-grow">
@@ -125,7 +136,9 @@ function MainApp() {
 export default function App() {
   return (
     <AuthProvider>
-      <MainApp />
+      <CartProvider>
+        <MainApp />
+      </CartProvider>
     </AuthProvider>
   );
 }
