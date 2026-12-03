@@ -124,6 +124,20 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Update user in context & localStorage after profile/preference/address changes
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser);
+    try {
+      if (updatedUser) {
+        localStorage.setItem('apnichai_user', JSON.stringify(updatedUser));
+      } else {
+        localStorage.removeItem('apnichai_user');
+      }
+    } catch (err) {
+      console.warn('Failed to update user in localStorage:', err);
+    }
+  };
+
   // Logout action
   const logout = async () => {
     try {
@@ -155,6 +169,7 @@ export function AuthProvider({ children }) {
         login,
         register,
         logout,
+        updateUser,
         apiBaseUrl: API_BASE_URL,
       }}
     >

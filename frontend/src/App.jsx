@@ -9,11 +9,12 @@ import Auth from './pages/Auth';
 import Menu from './pages/Menu';
 import ProductDetail from './pages/ProductDetail';
 import Cart from './pages/Cart';
+import Profile from './pages/Profile';
 
 /**
  * Apni Chai Frontend Application:
  * - AuthProvider & CartProvider state management
- * - Routing between Home, Chai Menu (/menu), Product Details (/menu/:slug), and Cart (/cart)
+ * - Routing between Home, Chai Menu (/menu), Product Details (/menu/:slug), Cart (/cart), and Profile (/profile)
  * - Dedicated Sign In / Sign Up page (/login, /signup) matching reference design
  * - Dynamic URL state synchronization (popstate support)
  * - Real-time Cart synchronization & toast feedback
@@ -89,6 +90,15 @@ function MainApp() {
     if (currentPath === '/cart' || currentPath.startsWith('/cart')) {
       return (
         <Cart
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    // User Profile & Addresses Page: /profile
+    if (currentPath === '/profile' || currentPath.startsWith('/profile')) {
+      return (
+        <Profile
           onNavigate={navigate}
         />
       );
