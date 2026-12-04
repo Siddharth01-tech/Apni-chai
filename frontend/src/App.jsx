@@ -10,6 +10,7 @@ import Menu from './pages/Menu';
 import ProductDetail from './pages/ProductDetail';
 import Cart from './pages/Cart';
 import Profile from './pages/Profile';
+import Checkout from './pages/Checkout';
 
 /**
  * Apni Chai Frontend Application:
@@ -99,6 +100,15 @@ function MainApp() {
     if (currentPath === '/profile' || currentPath.startsWith('/profile')) {
       return (
         <Profile
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    // Checkout & Payment Page: /checkout
+    if (currentPath === '/checkout' || currentPath.startsWith('/checkout')) {
+      return (
+        <Checkout
           onNavigate={navigate}
         />
       );

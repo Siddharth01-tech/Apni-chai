@@ -30,10 +30,8 @@ export default function Cart({ onNavigate }) {
     addToCart,
   } = useCart();
 
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [specialInstructions, setSpecialInstructions] = useState('');
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [orderPlacedSuccess, setOrderPlacedSuccess] = useState(false);
 
   const handleLink = (path, e) => {
     if (e) e.preventDefault();
@@ -66,90 +64,23 @@ export default function Cart({ onNavigate }) {
     });
   };
 
-  // Checkout action
+  // Checkout action: save notes & navigate to Checkout page
   const handleProceedToCheckout = () => {
-    if (!isAuthenticated) {
-      if (onNavigate) {
-        onNavigate('/login');
+    try {
+      if (specialInstructions.trim()) {
+        sessionStorage.setItem('apnichai_checkout_notes', specialInstructions.trim());
       } else {
-        window.location.href = '/login';
+        sessionStorage.removeItem('apnichai_checkout_notes');
       }
+    } catch {}
+
+    if (!isAuthenticated) {
+      handleLink('/login');
       return;
     }
 
-    setIsCheckingOut(true);
-    // Simulate or route to checkout/order flow
-    setTimeout(() => {
-      setIsCheckingOut(false);
-      setOrderPlacedSuccess(true);
-    }, 1200);
+    handleLink('/checkout');
   };
-
-  // =========================================================================
-  // ORDER SUCCESS STATE
-  // =========================================================================
-  if (orderPlacedSuccess) {
-    return (
-      <div className="bg-white min-h-[75vh] flex items-center justify-center py-16 px-4">
-        <div className="max-w-md w-full text-center bg-[#FAF8F5] border border-[#E8EAE6] rounded-3xl p-8 sm:p-10 shadow-sm animate-fadeIn">
-          <div className="w-16 h-16 rounded-full bg-[#EAF0EA] text-[#203F2D] flex items-center justify-center mx-auto mb-5 shadow-2xs">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-          <p className="text-xs font-semibold tracking-[0.2em] uppercase text-[#8B6532] mb-1.5">
-            ORDER RECEIVED
-          </p>
-          <h2 className="font-serif text-3xl font-bold text-[#203F2D] mb-3">
-            Your Chai is Brewing!
-          </h2>
-          <p className="text-sm text-[#666B65] leading-relaxed mb-6">
-            Thank you, <span className="font-semibold text-[#20251F]">{user?.name || 'Chai Lover'}</span>. Our master tea brewers are slow-simmering your order in traditional pots.
-          </p>
-
-          <div className="p-4 bg-white rounded-2xl border border-[#E8EAE6] mb-6 text-left text-xs space-y-1.5 text-[#666B65]">
-            <div className="flex justify-between">
-              <span>Estimated Delivery:</span>
-              <span className="font-semibold text-[#20251F]">25 - 35 mins</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Delivery Address:</span>
-              <span className="font-semibold text-[#20251F]">Current Location / Default</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Packaging:</span>
-              <span className="text-[#203F2D] font-semibold">Thermal Insulation Flask</span>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                clearCart();
-                setOrderPlacedSuccess(false);
-                handleLink('/orders');
-              }}
-              className="w-full bg-[#203F2D] hover:bg-[#294B36] active:scale-95 text-white font-medium py-3 rounded-full text-sm transition-all shadow-sm cursor-pointer"
-            >
-              Track Order Live
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                clearCart();
-                setOrderPlacedSuccess(false);
-                handleLink('/menu');
-              }}
-              className="w-full border border-[#E8EAE6] hover:bg-[#EAF0EA]/60 text-[#20251F] font-medium py-3 rounded-full text-sm transition-all cursor-pointer"
-            >
-              Order More Chai
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   // =========================================================================
   // EMPTY CART STATE
@@ -593,29 +524,16 @@ export default function Cart({ onNavigate }) {
               {/* Checkout Action Button */}
               <button
                 type="button"
-                disabled={isCheckingOut}
                 onClick={handleProceedToCheckout}
-                className="w-full bg-[#203F2D] hover:bg-[#294B36] active:scale-[0.99] disabled:opacity-75 text-white font-medium py-4 px-6 rounded-full text-base transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer group"
+                className="w-full bg-[#203F2D] hover:bg-[#294B36] active:scale-[0.99] text-white font-medium py-4 px-6 rounded-full text-base transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer group"
               >
-                {isCheckingOut ? (
-                  <span className="flex items-center gap-2">
-                    <svg className="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                    </svg>
-                    <span>Brewing Checkout...</span>
-                  </span>
-                ) : (
-                  <>
-                    <span>Proceed to Checkout</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-white/60 mx-1" />
-                    <span>₹{totalAmount}</span>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:translate-x-1">
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                      <polyline points="12 5 19 12 12 19" />
-                    </svg>
-                  </>
-                )}
+                <span>Proceed to Checkout</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-white/60 mx-1" />
+                <span>₹{totalAmount}</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:translate-x-1">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
               </button>
 
               {/* Trust Badges */}
