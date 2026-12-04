@@ -12,7 +12,8 @@ import heroChaiImg from '../assets/hero-chai.jpg';
  */
 export default function Auth({ initialMode = 'login', onNavigate }) {
   const [mode, setMode] = useState(initialMode); // 'login' or 'register'
-  const { login, register } = useAuth();
+  const [loginMethod, setLoginMethod] = useState('password'); // 'password' or 'otp'
+  const { login, register, setAuthSession, apiBaseUrl } = useAuth();
 
   // Form states
   const [name, setName] = useState('');
@@ -21,6 +22,12 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  // OTP states
+  const [otpIdentifier, setOtpIdentifier] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [devOtpHint, setDevOtpHint] = useState(null);
 
   // Status states
   const [loading, setLoading] = useState(false);
@@ -96,6 +103,106 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
     setMode(newMode);
     setError(null);
     setSuccessMsg(null);
+  };
+
+  const buildOtpPayload = () => {
+    const trimmed = otpIdentifier.trim();
+    if (trimmed.includes('@')) {
+      return { email: trimmed, purpose: 'login' };
+    }
+    return { phone: trimmed, purpose: 'login' };
+  };
+
+  const handleSendOtp = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    if (!otpIdentifier.trim()) {
+      setError('Please enter your registered email or phone number.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await fetch(`${apiBaseUrl}/otp/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildOtpPayload()),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to send OTP.');
+      }
+      setOtpSent(true);
+      setDevOtpHint(data.devOtp || null);
+      setSuccessMsg(data.message || 'OTP sent successfully.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      setLoading(true);
+      const res = await fetch(`${apiBaseUrl}/otp/resend`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildOtpPayload()),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to resend OTP.');
+      }
+      setDevOtpHint(data.devOtp || null);
+      setSuccessMsg('A fresh OTP has been sent.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    if (!otpCode.trim()) {
+      setError('Please enter the 6-digit OTP code.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await fetch(`${apiBaseUrl}/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...buildOtpPayload(),
+          otp: otpCode.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Invalid OTP code.');
+      }
+
+      if (data.accessToken && data.user) {
+        setAuthSession(data.accessToken, data.user);
+        setSuccessMsg('OTP verified! Welcome back to Apni Chai.');
+        setTimeout(() => {
+          handleLinkClick('/');
+        }, 1000);
+      } else {
+        setError('OTP verified, but no registered account was found for that email/phone. Please create an account.');
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleLinkClick = (path) => {
@@ -271,13 +378,30 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
             </div>
 
             {/* Heading & Subtitle */}
-            <div className="mb-6">
-              <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C3829] tracking-tight">
-                {mode === 'login' ? 'Welcome Back' : 'Create Account'}
-              </h1>
+            <div className="mb-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C3829] tracking-tight">
+                  {mode === 'login' ? 'Welcome Back' : 'Create Account'}
+                </h1>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod((m) => (m === 'password' ? 'otp' : 'password'));
+                      setError(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="text-xs font-semibold text-[#203F2D] hover:underline cursor-pointer"
+                  >
+                    {loginMethod === 'password' ? 'Use Quick OTP →' : 'Use Password →'}
+                  </button>
+                )}
+              </div>
               <p className="text-xs sm:text-sm text-[#70756E] mt-1.5">
                 {mode === 'login'
-                  ? 'Sign in to your Apni Chai account.'
+                  ? loginMethod === 'otp'
+                    ? 'Sign in quickly with a 6-digit verification code.'
+                    : 'Sign in to your Apni Chai account.'
                   : 'Join Apni Chai for fresh, slow-brewed chai delivered daily.'}
               </p>
             </div>
@@ -303,7 +427,67 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
               </div>
             )}
 
-            {/* Form */}
+            {/* Form: OTP Quick Login OR Standard Email/Password */}
+            {mode === 'login' && loginMethod === 'otp' ? (
+              <form onSubmit={handleVerifyOtp} className="space-y-4">
+                <div>
+                  <label className="text-[10px] sm:text-[11px] font-bold text-[#737871] tracking-[0.14em] uppercase block mb-1.5">
+                    EMAIL OR PHONE NUMBER
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      required
+                      value={otpIdentifier}
+                      onChange={(e) => setOtpIdentifier(e.target.value)}
+                      placeholder="name@domain.com or +91 9876543210"
+                      className="flex-1 bg-[#F8FAF8] border border-[#E8EAE6] rounded-xl px-4 py-3 text-sm text-[#20251F] placeholder:text-[#9A9890] focus:outline-none focus:bg-white focus:border-[#203F2D]"
+                    />
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={otpSent ? handleResendOtp : handleSendOtp}
+                      className="px-4 py-3 rounded-xl bg-[#EAF0EA] hover:bg-[#203F2D] hover:text-white text-[#203F2D] text-xs font-semibold transition-colors cursor-pointer flex-shrink-0 disabled:opacity-60"
+                    >
+                      {otpSent ? 'Resend' : 'Send OTP'}
+                    </button>
+                  </div>
+                </div>
+
+                {devOtpHint && (
+                  <p className="text-[11px] text-[#8B6532] bg-[#FAF5EB] border border-[#E8DCC8] rounded-xl px-3 py-2">
+                    Dev Mode OTP: <strong className="font-mono">{devOtpHint}</strong>
+                  </p>
+                )}
+
+                {otpSent && (
+                  <div>
+                    <label className="text-[10px] sm:text-[11px] font-bold text-[#737871] tracking-[0.14em] uppercase block mb-1.5">
+                      6-DIGIT OTP CODE
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="123456"
+                      className="w-full bg-[#F8FAF8] border border-[#E8EAE6] rounded-xl px-4 py-3.5 text-sm tracking-[0.35em] font-mono text-center text-[#20251F] focus:outline-none focus:bg-white focus:border-[#203F2D]"
+                    />
+                  </div>
+                )}
+
+                {otpSent && (
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full bg-[#203F2D] hover:bg-[#294B36] disabled:opacity-70 text-white font-medium py-3.5 px-6 rounded-full text-sm sm:text-base transition-all shadow-sm cursor-pointer"
+                  >
+                    {loading ? 'Verifying...' : 'Verify & Login'}
+                  </button>
+                )}
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               
               {/* FULL NAME (Sign Up only) */}
@@ -478,8 +662,7 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
               </div>
 
             </form>
-
-            {/* Bottom Switch Link */}
+            )}
             <div className="text-center mt-6 text-xs sm:text-sm text-[#70756E]">
               {mode === 'login' ? (
                 <p>

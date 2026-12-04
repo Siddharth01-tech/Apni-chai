@@ -124,6 +124,18 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Set session directly (used by OTP login verification)
+  const setAuthSession = (accessToken, userData) => {
+    if (accessToken) {
+      localStorage.setItem('apnichai_token', accessToken);
+      setToken(accessToken);
+    }
+    if (userData) {
+      localStorage.setItem('apnichai_user', JSON.stringify(userData));
+      setUser(userData);
+    }
+  };
+
   // Update user in context & localStorage after profile/preference/address changes
   const updateUser = (updatedUser) => {
     setUser(updatedUser);
@@ -170,6 +182,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         updateUser,
+        setAuthSession,
         apiBaseUrl: API_BASE_URL,
       }}
     >
