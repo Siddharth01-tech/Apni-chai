@@ -12,6 +12,7 @@ import Cart from './pages/Cart';
 import Profile from './pages/Profile';
 import Checkout from './pages/Checkout';
 import Orders from './pages/Orders';
+import Discover from './pages/Discover';
 
 /**
  * Apni Chai Frontend Application:
@@ -120,6 +121,16 @@ function MainApp() {
       return (
         <Orders
           onNavigate={navigate}
+        />
+      );
+    }
+
+    // Discover / About Page: /about or /discover
+    if (currentPath === '/about' || currentPath === '/discover' || currentPath.startsWith('/about')) {
+      return (
+        <Discover
+          onNavigate={navigate}
+          onAddToCart={handleAddToCart}
         />
       );
     }
