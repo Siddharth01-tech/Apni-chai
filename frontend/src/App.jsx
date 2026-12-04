@@ -11,6 +11,7 @@ import ProductDetail from './pages/ProductDetail';
 import Cart from './pages/Cart';
 import Profile from './pages/Profile';
 import Checkout from './pages/Checkout';
+import Orders from './pages/Orders';
 
 /**
  * Apni Chai Frontend Application:
@@ -109,6 +110,15 @@ function MainApp() {
     if (currentPath === '/checkout' || currentPath.startsWith('/checkout')) {
       return (
         <Checkout
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    // Orders & Live Tracking Page: /orders
+    if (currentPath === '/orders' || currentPath.startsWith('/orders')) {
+      return (
+        <Orders
           onNavigate={navigate}
         />
       );
