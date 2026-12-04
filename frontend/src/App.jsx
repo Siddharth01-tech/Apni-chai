@@ -14,6 +14,7 @@ import Checkout from './pages/Checkout';
 import Orders from './pages/Orders';
 import Discover from './pages/Discover';
 import AdminDashboard from './pages/AdminDashboard';
+import DeliveryDashboard from './pages/DeliveryDashboard';
 
 /**
  * Apni Chai Frontend Application:
@@ -140,6 +141,15 @@ function MainApp() {
     if (currentPath === '/admin' || currentPath.startsWith('/admin')) {
       return (
         <AdminDashboard
+          onNavigate={navigate}
+        />
+      );
+    }
+
+    // Delivery Partner Console: /delivery
+    if (currentPath === '/delivery' || currentPath.startsWith('/delivery')) {
+      return (
+        <DeliveryDashboard
           onNavigate={navigate}
         />
       );
