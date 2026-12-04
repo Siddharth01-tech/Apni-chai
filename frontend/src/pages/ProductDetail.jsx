@@ -1,7 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { allChaiProducts, getProductBySlugOrId } from '../data/products';
+import { useAuth } from '../context/useAuth';
 
-const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.VITE_BACKEND_URL
+    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
+    : '/api/v1');
 
 /**
  * ProductDetail Page Component for Apni Chai:
@@ -14,12 +19,20 @@ const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_UR
  * - Seamless integration with backend Cart API (/api/v1/cart) & parent toast
  */
 export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
+  const { user, token, isAuthenticated } = useAuth();
+
   // Find product from local rich dataset
   const baseProduct = useMemo(() => {
     return getProductBySlugOrId(slug);
   }, [slug]);
 
   const [backendMeta, setBackendMeta] = useState(null);
+  const [reviews, setReviews] = useState([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewNotice, setReviewNotice] = useState(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [mlPairings, setMlPairings] = useState(null);
 
   // Merge base product with backend metadata
   const product = useMemo(() => {
@@ -34,12 +47,12 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
 
-  // Fetch live backend product data if available
+  // Fetch live backend product data, reviews & ML pairings if available
   useEffect(() => {
     let isMounted = true;
     const fetchBackendDetail = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/products/slug/${slug}`);
+        const res = await fetch(`${API_BASE_URL}/products/slug/${slug}`);
         if (!res.ok) return;
         const data = await res.json();
         if (data.success && data.product && isMounted) {
@@ -47,6 +60,38 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
             backendId: data.product._id,
             isAvailable: data.product.isAvailable ?? true,
           });
+
+          // Fetch reviews for this product
+          fetch(`${API_BASE_URL}/reviews/product/${data.product._id}`)
+            .then((r) => r.json())
+            .then((revData) => {
+              if (isMounted && revData.success && Array.isArray(revData.reviews)) {
+                setReviews(revData.reviews);
+              }
+            })
+            .catch(() => {});
+
+          // Fetch ML pairings
+          fetch(`${API_BASE_URL}/recommendations/pairings?chaiType=${encodeURIComponent(data.product.chaiType || '')}&productId=${encodeURIComponent(data.product._id)}`)
+            .then((r) => r.json())
+            .then((pairData) => {
+              if (isMounted && pairData.success && Array.isArray(pairData.pairings) && pairData.pairings.length > 0) {
+                const mapped = pairData.pairings.map((p) => {
+                  const local = allChaiProducts.find((lp) => lp.slug === p.slug);
+                  return {
+                    ...local,
+                    id: p._id,
+                    slug: p.slug,
+                    name: p.name,
+                    description: p.description,
+                    image: p.image || local?.image,
+                    startingPrice: p.sizes?.[0]?.price || local?.startingPrice || 40,
+                  };
+                });
+                setMlPairings(mapped);
+              }
+            })
+            .catch(() => {});
         }
       } catch {
         // Continue with local rich product representation
@@ -69,12 +114,63 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
   const unitPrice = currentSizeObj.price;
   const totalPrice = unitPrice * quantity;
 
-  // Pairings list (choose 2 other chais for the bottom section)
+  // Pairings list (live ML pairings or 2 local chais fallback)
   const pairings = useMemo(() => {
+    if (Array.isArray(mlPairings) && mlPairings.length > 0) {
+      return mlPairings;
+    }
     return allChaiProducts
       .filter((p) => p.slug !== product.slug)
       .slice(0, 2);
-  }, [product.slug]);
+  }, [product.slug, mlPairings]);
+
+  const handleSubmitReview = async (e) => {
+    e.preventDefault();
+    if (!product.backendId || !token) return;
+    setReviewNotice(null);
+    try {
+      setSubmittingReview(true);
+      const res = await fetch(`${API_BASE_URL}/reviews`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          productId: product.backendId,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not submit review.');
+      }
+      setReviews((prev) => [{ ...data.review, user: { _id: user?._id, name: user?.name || 'You' } }, ...prev]);
+      setReviewComment('');
+      setReviewNotice({ type: 'success', text: 'Review submitted! Thank you.' });
+    } catch (err) {
+      setReviewNotice({ type: 'error', text: err.message });
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async (reviewId) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/reviews/${reviewId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Could not delete review.');
+      }
+      setReviews((prev) => prev.filter((r) => r._id !== reviewId));
+    } catch (err) {
+      setReviewNotice({ type: 'error', text: err.message });
+    }
+  };
 
   // Add to cart handler
   const handleAddToCart = async () => {
@@ -504,6 +600,132 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* ============================================================ */}
+        {/* CUSTOMER REVIEWS SECTION */}
+        {/* ============================================================ */}
+        <section className="mt-12 pt-10 border-t border-[#E8EAE6]">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+            <div>
+              <span className="text-[11px] font-bold text-[#666B65] tracking-widest uppercase block mb-1">
+                TASTE &amp; FEEDBACK
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#1C2A1E]">
+                Customer Reviews ({reviews.length})
+              </h2>
+            </div>
+          </div>
+
+          {reviewNotice && (
+            <div className={`mb-5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm ${
+              reviewNotice.type === 'success'
+                ? 'bg-[#EDF7EE] border-[#CDE9D0] text-[#1D6329]'
+                : 'bg-[#FEECEB] border-[#FECDCA] text-[#B42318]'
+            }`}>
+              {reviewNotice.text}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Write a Review Card */}
+            <div className="lg:col-span-5 bg-[#FAF8F5] border border-[#E8EAE6] rounded-2xl p-5">
+              <h3 className="font-serif text-lg font-bold text-[#20251F] mb-2">Share Your Sip</h3>
+              {!isAuthenticated ? (
+                <p className="text-xs text-[#666B65]">
+                  Please{' '}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate ? onNavigate('/login') : (window.location.href = '/login')}
+                    className="font-semibold text-[#203F2D] underline cursor-pointer"
+                  >
+                    sign in
+                  </button>{' '}
+                  to leave a review for {product.name}.
+                </p>
+              ) : !product.backendId ? (
+                <p className="text-xs text-[#666B65]">
+                  Reviews sync automatically once this chai is published in the backend product catalog.
+                </p>
+              ) : (
+                <form onSubmit={handleSubmitReview} className="space-y-3">
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        className={`text-xl cursor-pointer ${
+                          star <= reviewRating ? 'text-[#8B6532]' : 'text-[#D9DFD7]'
+                        }`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    rows="3"
+                    required
+                    minLength={2}
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    placeholder={`How was your ${product.name}?`}
+                    className="w-full bg-white border border-[#E8EAE6] rounded-xl p-3 text-xs sm:text-sm focus:outline-none focus:border-[#203F2D]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="bg-[#203F2D] hover:bg-[#294B36] text-white text-xs font-medium px-5 py-2.5 rounded-full cursor-pointer disabled:opacity-60"
+                  >
+                    {submittingReview ? 'Posting...' : 'Post Review'}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            {/* Reviews List */}
+            <div className="lg:col-span-7 space-y-3">
+              {reviews.length === 0 ? (
+                <div className="bg-white border border-[#E8EAE6] rounded-2xl p-6 text-center text-xs sm:text-sm text-[#666B65]">
+                  No reviews yet. Be the first to review {product.name}!
+                </div>
+              ) : (
+                reviews.map((rev) => {
+                  const canDelete = isAuthenticated && (rev.user?._id === user?._id || user?.role === 'admin');
+                  return (
+                    <div key={rev._id} className="bg-white border border-[#E8EAE6] rounded-2xl p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm text-[#20251F]">
+                            {rev.user?.name || 'Chai Lover'}
+                          </span>
+                          {rev.isVerifiedPurchase && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EAF0EA] text-[#203F2D]">
+                              Verified Purchase
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-[#8B6532]">
+                          {'★'.repeat(rev.rating)}
+                        </span>
+                      </div>
+                      {rev.title && <p className="text-xs font-bold text-[#20251F] mb-1">{rev.title}</p>}
+                      <p className="text-xs sm:text-sm text-[#666B65] leading-relaxed">{rev.comment}</p>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReview(rev._id)}
+                          className="mt-2 text-[11px] font-medium text-[#B42318] hover:underline cursor-pointer"
+                        >
+                          Delete Review
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </section>
 

@@ -1,7 +1,11 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { allChaiProducts } from '../data/products';
 
-const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.VITE_BACKEND_URL
+    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
+    : '/api/v1');
 
 /**
  * Menu Page Component for Apni Chai:
@@ -17,7 +21,10 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
   const [products, setProducts] = useState(allChaiProducts);
 
   // Filter States
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q') || '';
+  });
   const [selectedTypes, setSelectedTypes] = useState([]);
   const [maxPrice, setMaxPrice] = useState(80);
   const [selectedSize, setSelectedSize] = useState('all'); // 'all', 'small', 'medium', 'large'
@@ -32,7 +39,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
     let isMounted = true;
     const fetchBackendProducts = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/products?isAvailable=true`);
+        const res = await fetch(`${API_BASE_URL}/products?isAvailable=true`);
         if (!res.ok) return;
         const data = await res.json();
         if (data.success && Array.isArray(data.products) && data.products.length > 0) {

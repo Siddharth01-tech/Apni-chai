@@ -11,6 +11,7 @@ import { useAuth } from '../context/useAuth';
 export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCurrentPath }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
 
@@ -326,11 +327,21 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
         {/* Search Bar Drawer (Expandable) */}
         {searchOpen && (
           <div className="py-3 pb-4 border-t border-[#E8EAE6] animate-fadeIn">
-            <div className="relative max-w-md mx-auto">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = searchTerm.trim();
+                setSearchOpen(false);
+                handleLink(q ? `/menu?q=${encodeURIComponent(q)}` : '/menu');
+              }}
+              className="relative max-w-md mx-auto"
+            >
               <input
                 type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search for Masala, Adrak, Elaichi Chai..."
-                className="w-full bg-[#EAF0EA]/60 border border-[#E8EAE6] rounded-full px-4 py-2 pl-10 text-sm text-[#20251F] placeholder:text-[#666B65] focus:outline-none focus:border-[#203F2D] focus:bg-white"
+                className="w-full bg-[#EAF0EA]/60 border border-[#E8EAE6] rounded-full px-4 py-2 pl-10 pr-20 text-sm text-[#20251F] placeholder:text-[#666B65] focus:outline-none focus:border-[#203F2D] focus:bg-white"
                 autoFocus
               />
               <svg
@@ -347,7 +358,13 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
-            </div>
+              <button
+                type="submit"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-[#203F2D] text-white text-xs font-medium px-3.5 py-1 rounded-full cursor-pointer"
+              >
+                Search
+              </button>
+            </form>
           </div>
         )}
 
