@@ -13,6 +13,7 @@ import Profile from './pages/Profile';
 import Checkout from './pages/Checkout';
 import Orders from './pages/Orders';
 import Discover from './pages/Discover';
+import AdminDashboard from './pages/AdminDashboard';
 
 /**
  * Apni Chai Frontend Application:
@@ -131,6 +132,15 @@ function MainApp() {
         <Discover
           onNavigate={navigate}
           onAddToCart={handleAddToCart}
+        />
+      );
+    }
+
+    // Admin Dashboard: /admin
+    if (currentPath === '/admin' || currentPath.startsWith('/admin')) {
+      return (
+        <AdminDashboard
+          onNavigate={navigate}
         />
       );
     }
