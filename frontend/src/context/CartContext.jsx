@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { CartContext } from './cartContextInstance';
 import { useAuth } from './useAuth';
+import { getProductBySlugOrId } from '../data/products';
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
@@ -52,15 +53,18 @@ export function CartProvider({ children }) {
       rawItem.sizeLabel ||
       (size === 'small' ? 'Cutting (150ml)' : size === 'large' ? 'Kulhad (350ml)' : 'Regular (250ml)');
 
+    const resolvedSlug = prod.slug || rawItem.slug || prod.id || prod.chaiType;
+    const localFallback = getProductBySlugOrId(resolvedSlug);
+
     return {
       _id: rawItem._id || `local_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
       product: {
         _id: prod._id || prod.id,
         id: prod.id || prod._id,
         name: prod.name || rawItem.name || 'Chai',
-        image: prod.image || rawItem.image,
-        slug: prod.slug || rawItem.slug,
-        chaiType: prod.chaiType || 'chai',
+        image: prod.image || rawItem.image || localFallback?.image || '',
+        slug: resolvedSlug || localFallback?.slug,
+        chaiType: prod.chaiType || localFallback?.chaiType || 'chai',
         sizes: prod.sizes,
         isAvailable: prod.isAvailable !== false,
       },
@@ -213,8 +217,9 @@ export function CartProvider({ children }) {
       }
     });
 
-    // Sync to backend if authenticated and product has MongoDB ObjectId
-    if (isAuthenticated && token && isObjectId) {
+    // Sync to backend if authenticated (supports MongoDB ObjectId or slug)
+    const slug = formatted.product.slug || formatted.product.id;
+    if (isAuthenticated && token && (isObjectId || slug)) {
       try {
         const res = await fetch(`${API_BASE_URL}/cart`, {
           method: 'POST',
@@ -223,7 +228,10 @@ export function CartProvider({ children }) {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            productId,
+            productId: isObjectId ? productId : undefined,
+            slug,
+            name: formatted.name,
+            chaiType: formatted.product.chaiType,
             size: formatted.size,
             quantity: formatted.quantity,
             customization: formatted.customization,

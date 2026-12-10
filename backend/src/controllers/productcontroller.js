@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Product = require("../models/product");
 const Category = require("../models/category");
+const { ensureDefaultCatalog } = require("../utils/seedcatalog");
 
 const generateSlug = (name) => {
   return name
@@ -145,6 +146,7 @@ const addproduct = async (req, res) => {
 
 const getAllProducts = async (req, res) => {
   try {
+    await ensureDefaultCatalog();
     const {
       category,
       chaiType,

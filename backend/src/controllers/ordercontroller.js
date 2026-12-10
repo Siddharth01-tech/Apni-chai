@@ -3,6 +3,7 @@ const Order = require("../models/order");
 const Product = require("../models/product");
 const Cart = require("../models/cart");
 const { sendOrderConfirmationEmail } = require("../config/email");
+const { resolveProduct } = require("../utils/seedcatalog");
 
 const generateOrderNumber = () => {
   const timestamp = Date.now().toString().slice(-6);
@@ -39,18 +40,17 @@ const createOrder = async (req, res) => {
 
     if (Array.isArray(items) && items.length > 0) {
       for (const item of items) {
-        if (!item.product || !mongoose.Types.ObjectId.isValid(item.product)) {
-          return res.status(400).json({
-            success: false,
-            message: "Invalid product ID in order items.",
-          });
-        }
+        const product = await resolveProduct({
+          productId: item.product,
+          slug: item.slug,
+          name: item.productName,
+          chaiType: item.chaiType,
+        });
 
-        const product = await Product.findById(item.product);
         if (!product || !product.isAvailable) {
           return res.status(404).json({
             success: false,
-            message: `Product '${item.productName || item.product}' is unavailable.`,
+            message: `Product '${item.productName || item.slug || item.product}' is unavailable.`,
           });
         }
 

@@ -226,22 +226,19 @@ export default function Checkout({ onNavigate }) {
     try {
       setPlacingOrder(true);
 
-      // Map cart items using valid MongoDB ObjectIds when available
-      const mappedItems = items
-        .map((item) => {
-          const prodId = item.product?._id || item.product?.id;
-          const isObjectId = typeof prodId === 'string' && /^[0-9a-fA-F]{24}$/.test(prodId);
-          return isObjectId
-            ? {
-                product: prodId,
-                productName: item.name,
-                size: item.size,
-                quantity: item.quantity,
-                customization: item.customization,
-              }
-            : null;
-        })
-        .filter(Boolean);
+      // Send all cart items (supports MongoDB ObjectIds as well as slugs/names)
+      const mappedItems = items.map((item) => {
+        const prodId = item.product?._id || item.product?.id;
+        return {
+          product: prodId,
+          slug: item.product?.slug || item.product?.id,
+          productName: item.name,
+          chaiType: item.product?.chaiType,
+          size: item.size,
+          quantity: item.quantity,
+          customization: item.customization,
+        };
+      });
 
       const orderPayload = {
         deliveryAddress: {
@@ -256,7 +253,7 @@ export default function Checkout({ onNavigate }) {
         },
         paymentMethod,
         notes: notes.trim(),
-        ...(mappedItems.length > 0 ? { items: mappedItems } : {}),
+        items: mappedItems,
       };
 
       const orderRes = await fetch(`${apiBaseUrl}/orders`, {

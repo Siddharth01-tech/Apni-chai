@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Cart = require("../models/cart");
 const Product = require("../models/product");
+const { resolveProduct } = require("../utils/seedcatalog");
 
 const formatCartResponse = (cart) => {
   let subtotal = 0;
@@ -90,12 +91,12 @@ const addToCart = async (req, res) => {
       });
     }
 
-    const { productId, size, quantity = 1, customization } = req.body;
+    const { productId, slug, name, chaiType, size, quantity = 1, customization } = req.body;
 
-    if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
+    if (!productId && !slug && !name) {
       return res.status(400).json({
         success: false,
-        message: "Valid product ID is required.",
+        message: "Valid product ID or slug is required.",
       });
     }
 
@@ -108,14 +109,15 @@ const addToCart = async (req, res) => {
       });
     }
 
-    // Verify product exists and is available
-    const product = await Product.findById(productId);
+    // Verify product exists and is available (supports ObjectId or slug)
+    const product = await resolveProduct({ productId, slug, name, chaiType });
     if (!product || !product.isAvailable) {
       return res.status(404).json({
         success: false,
         message: "Chai product is unavailable or not found.",
       });
     }
+    const resolvedProductId = product._id.toString();
 
     // Default customization values if missing
     const resolvedCustomization = {
@@ -132,7 +134,7 @@ const addToCart = async (req, res) => {
     // Check if an item with exact same product, size, and customization already exists
     const existingItemIndex = cart.items.findIndex(
       (item) =>
-        item.product.toString() === productId &&
+        item.product.toString() === resolvedProductId &&
         item.size.toLowerCase() === normalizedSize &&
         item.customization.sugar === resolvedCustomization.sugar &&
         item.customization.milk === resolvedCustomization.milk &&
@@ -147,7 +149,7 @@ const addToCart = async (req, res) => {
     } else {
       // Add new item
       cart.items.push({
-        product: productId,
+        product: product._id,
         size: normalizedSize,
         quantity: qtyToAdd,
         customization: resolvedCustomization,
