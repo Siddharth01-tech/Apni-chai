@@ -13,7 +13,7 @@ import heroChaiImg from '../assets/hero-chai.jpg';
 export default function Auth({ initialMode = 'login', onNavigate }) {
   const [mode, setMode] = useState(initialMode); // 'login' or 'register'
   const [loginMethod, setLoginMethod] = useState('password'); // 'password' or 'otp'
-  const { login, register, setAuthSession, apiBaseUrl } = useAuth();
+  const { isAuthenticated, login, register, setAuthSession, apiBaseUrl } = useAuth();
 
   // Form states
   const [name, setName] = useState('');
@@ -252,18 +252,24 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
             </span>
           </button>
 
-          {/* Focused Back Action */}
-          <button
-            type="button"
-            onClick={() => handleLinkClick('/')}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#666B65] hover:text-[#203F2D] transition-colors cursor-pointer px-3 py-1.5 rounded-full hover:bg-[#EAF0EA]/60"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
-            </svg>
-            <span>Back to Store</span>
-          </button>
+          {/* Focused Right Header Action / Tagline */}
+          {isAuthenticated ? (
+            <button
+              type="button"
+              onClick={() => handleLinkClick('/')}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[#666B65] hover:text-[#203F2D] transition-colors cursor-pointer px-3 py-1.5 rounded-full hover:bg-[#EAF0EA]/60"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+              </svg>
+              <span>Back to Store</span>
+            </button>
+          ) : (
+            <span className="font-serif italic text-xs sm:text-sm text-[#666B65]">
+              Har Cup Mein Apnapan.
+            </span>
+          )}
 
         </div>
       </header>
