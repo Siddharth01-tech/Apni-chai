@@ -89,7 +89,13 @@ export function AuthProvider({ children }) {
 
       return { success: true, user: data.user, message: data.message };
     } catch (error) {
-      return { success: false, message: error.message };
+      const isNetworkError = error?.name === 'TypeError' || error?.message === 'Failed to fetch';
+      return {
+        success: false,
+        message: isNetworkError
+          ? 'Unable to reach the Apni Chai server. Please ensure the backend is running on port 3000.'
+          : error.message,
+      };
     }
   };
 
@@ -120,7 +126,13 @@ export function AuthProvider({ children }) {
 
       return { success: true, user: data.user, message: data.message };
     } catch (error) {
-      return { success: false, message: error.message };
+      const isNetworkError = error?.name === 'TypeError' || error?.message === 'Failed to fetch';
+      return {
+        success: false,
+        message: isNetworkError
+          ? 'Unable to reach the Apni Chai server. Please ensure the backend is running on port 3000.'
+          : error.message,
+      };
     }
   };
 

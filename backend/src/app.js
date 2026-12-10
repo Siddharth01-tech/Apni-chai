@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
 const express = require("express");
 const cors = require("cors");
@@ -10,6 +11,12 @@ const userRoutes = require("./routes/userroutes");
 const productRoutes = require("./routes/productroutes");
 const categoryRoutes = require("./routes/categoryroutes");
 const cartRoutes = require("./routes/cartroutes");
+const orderRoutes = require("./routes/orderroutes");
+const paymentRoutes = require("./routes/paymentroutes");
+const reviewRoutes = require("./routes/reviewroutes");
+const deliveryRoutes = require("./routes/deliveryroutes");
+const adminRoutes = require("./routes/adminroutes");
+const recommendationRoutes = require("./routes/recommendationroutes");
 const otpRoutes = require("./routes/otproutes");
 const uploadRoutes = require("./routes/uploadroutes");
 
@@ -18,10 +25,25 @@ const app = express();
 // Security headers.
 app.use(helmet());
 
-// CORS configuration.
+// CORS configuration (supports configured CLIENT_URL and local Vite dev origins).
+const configuredOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (configuredOrigins.includes(origin)) return callback(null, true);
+      if (
+        process.env.NODE_ENV !== "production" &&
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
   })
 );
@@ -54,6 +76,12 @@ app.use("/api/v1/users", userRoutes);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/cart", cartRoutes);
+app.use("/api/v1/orders", orderRoutes);
+app.use("/api/v1/payments", paymentRoutes);
+app.use("/api/v1/reviews", reviewRoutes);
+app.use("/api/v1/delivery", deliveryRoutes);
+app.use("/api/v1/admin", adminRoutes);
+app.use("/api/v1/recommendations", recommendationRoutes);
 app.use("/api/v1/otp", otpRoutes);
 app.use("/api/v1/upload", uploadRoutes);
 
