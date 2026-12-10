@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
 import { CartProvider } from './context/CartContext';
 import { useCart } from './context/useCart';
 import Navbar from './components/Navbar';
@@ -25,6 +26,7 @@ import DeliveryDashboard from './pages/DeliveryDashboard';
  * - Real-time Cart synchronization & toast feedback
  */
 function MainApp() {
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const { itemCount, addToCart } = useCart();
   const [toastMessage, setToastMessage] = useState(null);
   const [currentPath, setCurrentPath] = useState(() => {
@@ -58,7 +60,30 @@ function MainApp() {
     }, 2800);
   };
 
-  // Auth pages route matching (Dedicated Sign In / Sign Up full view matching reference)
+  // Show clean loading screen while checking saved authentication session
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center gap-4 text-[#203F2D]">
+        <div className="w-12 h-12 rounded-full bg-[#EAF0EA] flex items-center justify-center animate-pulse">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 11h13a4 4 0 0 1 4 4v0a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V11z" />
+            <path d="M17 11v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2v-2" />
+            <path d="M2 19h17" />
+          </svg>
+        </div>
+        <p className="font-serif text-lg font-semibold tracking-tight">Apni Chai</p>
+      </div>
+    );
+  }
+
+  // Auth gate: unauthenticated visitors see Sign In / Create Account first
+  if (!isAuthenticated) {
+    const initialMode =
+      currentPath === '/register' || currentPath === '/signup' ? 'register' : 'login';
+    return <Auth initialMode={initialMode} onNavigate={navigate} />;
+  }
+
+  // Explicit auth routes when already signed in
   if (currentPath === '/login' || currentPath === '/signin') {
     return <Auth initialMode="login" onNavigate={navigate} />;
   }
