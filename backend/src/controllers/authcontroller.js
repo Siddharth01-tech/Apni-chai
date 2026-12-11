@@ -3,6 +3,7 @@ const User = require("../models/user");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
+const { getAdminCredentials, ensureAdminUser } = require("../utils/seedadmin");
 
 // Hash refresh tokens before storing them in MongoDB.
 const hashToken = (token) => {
@@ -167,6 +168,12 @@ const login = async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+
+    // Ensure special admin account exists if logging in with configured admin email.
+    const adminCreds = getAdminCredentials();
+    if (normalizedEmail === adminCreds.email) {
+      await ensureAdminUser();
+    }
 
     // Password and refreshTokenHash are normally excluded by the schema.
     const user = await User.findOne({
