@@ -39,7 +39,7 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
     setError(null);
     setSuccessMsg(null);
 
-    if (mode === 'login') {
+    if (mode === 'login' || mode === 'admin') {
       if (!email.trim() || !password) {
         setError('Please enter both email and password.');
         return;
@@ -50,14 +50,24 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
       setLoading(false);
 
       if (res.success) {
-        setSuccessMsg('Welcome back! Login successful.');
+        const isAdminUser = res.user?.role === 'admin';
+        if (mode === 'admin' && !isAdminUser) {
+          setError('This account does not have Administrator privileges.');
+          return;
+        }
+        const targetPath = isAdminUser ? '/admin' : '/';
+        setSuccessMsg(
+          isAdminUser
+            ? 'Admin verified! Redirecting to Admin Panel...'
+            : 'Welcome back! Login successful.'
+        );
         setTimeout(() => {
           if (onNavigate) {
-            onNavigate('/');
+            onNavigate(targetPath);
           } else {
-            window.location.href = '/';
+            window.location.href = targetPath;
           }
-        }, 1200);
+        }, 900);
       } else {
         setError(res.message || 'Invalid email or password.');
       }
@@ -101,6 +111,7 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
 
   const handleModeSwitch = (newMode) => {
     setMode(newMode);
+    setLoginMethod('password');
     setError(null);
     setSuccessMsg(null);
   };
@@ -358,11 +369,11 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
           <div className="md:col-span-7 lg:col-span-6 bg-white p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
             
             {/* Top Segmented Pill Toggle */}
-            <div className="bg-[#EAF0EA]/70 p-1 rounded-full flex max-w-xs mb-8 self-center sm:self-start border border-[#E8EAE6]">
+            <div className="bg-[#EAF0EA]/70 p-1 rounded-full flex flex-wrap max-w-md mb-8 self-center sm:self-start border border-[#E8EAE6]">
               <button
                 type="button"
                 onClick={() => handleModeSwitch('login')}
-                className={`py-2 px-6 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer ${
+                className={`py-2 px-5 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer ${
                   mode === 'login'
                     ? 'bg-[#203F2D] text-white shadow-sm'
                     : 'text-[#20251F] hover:text-[#203F2D]'
@@ -381,13 +392,28 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
               >
                 Create Account
               </button>
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('admin')}
+                className={`py-2 px-4 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer ${
+                  mode === 'admin'
+                    ? 'bg-[#8B6532] text-white shadow-sm'
+                    : 'text-[#8B6532] hover:bg-[#FAF5EB]'
+                }`}
+              >
+                Admin Login
+              </button>
             </div>
 
             {/* Heading & Subtitle */}
             <div className="mb-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C3829] tracking-tight">
-                  {mode === 'login' ? 'Welcome Back' : 'Create Account'}
+                  {mode === 'admin'
+                    ? 'Admin Panel Sign In'
+                    : mode === 'login'
+                      ? 'Welcome Back'
+                      : 'Create Account'}
                 </h1>
                 {mode === 'login' && (
                   <button
@@ -404,11 +430,13 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
                 )}
               </div>
               <p className="text-xs sm:text-sm text-[#70756E] mt-1.5">
-                {mode === 'login'
-                  ? loginMethod === 'otp'
-                    ? 'Sign in quickly with a 6-digit verification code.'
-                    : 'Sign in to your Apni Chai account.'
-                  : 'Join Apni Chai for fresh, slow-brewed chai delivered daily.'}
+                {mode === 'admin'
+                  ? 'Sign in with your special Apni Chai admin email & password to control users, orders & live tracking.'
+                  : mode === 'login'
+                    ? loginMethod === 'otp'
+                      ? 'Sign in quickly with a 6-digit verification code.'
+                      : 'Sign in to your Apni Chai account.'
+                    : 'Join Apni Chai for fresh, slow-brewed chai delivered daily.'}
               </p>
             </div>
 
@@ -532,7 +560,7 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@domain.com"
+                    placeholder={mode === 'admin' ? 'admin@apnichai.com' : 'name@domain.com'}
                     className="w-full bg-[#F8FAF8] border border-[#E8EAE6] rounded-xl px-4 py-3.5 pr-10 text-sm text-[#20251F] placeholder:text-[#9A9890] focus:outline-none focus:bg-white focus:border-[#203F2D] focus:ring-1 focus:ring-[#203F2D] transition-all"
                   />
                   <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#737871] pointer-events-none">
@@ -657,7 +685,13 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
                     </span>
                   ) : (
                     <>
-                      <span>{mode === 'login' ? 'Login' : 'Create Account'}</span>
+                      <span>
+                        {mode === 'admin'
+                          ? 'Enter Admin Panel'
+                          : mode === 'login'
+                            ? 'Login'
+                            : 'Create Account'}
+                      </span>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <line x1="5" y1="12" x2="19" y2="12" />
                         <polyline points="12 5 19 12 12 19" />
@@ -670,7 +704,18 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
             </form>
             )}
             <div className="text-center mt-6 text-xs sm:text-sm text-[#70756E]">
-              {mode === 'login' ? (
+              {mode === 'admin' ? (
+                <p>
+                  Customer account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => handleModeSwitch('login')}
+                    className="font-bold text-[#1C3829] hover:underline cursor-pointer"
+                  >
+                    Back to Customer Sign In
+                  </button>
+                </p>
+              ) : mode === 'login' ? (
                 <p>
                   Don't have an account?{' '}
                   <button
