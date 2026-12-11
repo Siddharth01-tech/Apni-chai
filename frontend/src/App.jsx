@@ -76,10 +76,14 @@ function MainApp() {
     );
   }
 
-  // Auth gate: unauthenticated visitors see Sign In / Create Account first
+  // Auth gate: unauthenticated visitors see Sign In / Create Account / Admin Login first
   if (!isAuthenticated) {
     const initialMode =
-      currentPath === '/register' || currentPath === '/signup' ? 'register' : 'login';
+      currentPath === '/register' || currentPath === '/signup'
+        ? 'register'
+        : currentPath.startsWith('/admin')
+          ? 'admin'
+          : 'login';
     return <Auth initialMode={initialMode} onNavigate={navigate} />;
   }
 
