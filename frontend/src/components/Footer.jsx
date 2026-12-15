@@ -167,12 +167,12 @@ export default function Footer({ onNavigate }) {
         <div className="flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-white/70">
           <p>© 2026 Apni Chai. All rights reserved.</p>
           <div className="flex items-center gap-4">
-            <a href="/privacy" className="hover:text-white transition-colors">
+            <a href="/privacy" onClick={(e) => handleLink('/privacy', e)} className="hover:text-white transition-colors">
               Privacy Policy
             </a>
             <span className="text-white/30" aria-hidden="true">|</span>
-            <a href="/terms" className="hover:text-white transition-colors">
-              Terms & Conditions
+            <a href="/terms" onClick={(e) => handleLink('/terms', e)} className="hover:text-white transition-colors">
+              Terms &amp; Conditions
             </a>
           </div>
         </div>

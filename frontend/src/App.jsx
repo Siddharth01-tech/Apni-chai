@@ -205,6 +205,42 @@ function MainApp() {
       );
     }
 
+    // Legal Info Pages: /privacy and /terms
+    if (currentPath === '/privacy' || currentPath === '/terms') {
+      const isPrivacy = currentPath === '/privacy';
+      return (
+        <section className="bg-white py-14 sm:py-16">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6">
+            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-[#8B6532] mb-2">
+              APNI CHAI POLICIES
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#203F2D] mb-6">
+              {isPrivacy ? 'Privacy Policy' : 'Terms & Conditions'}
+            </h1>
+            <div className="space-y-4 text-sm text-[#666B65] leading-relaxed bg-[#FAF8F5] border border-[#E8EAE6] rounded-3xl p-6 sm:p-8">
+              <p>
+                {isPrivacy
+                  ? 'Apni Chai collects only the information needed to brew and deliver your chai orders safely—such as your name, contact details, delivery addresses, and personalized brew preferences.'
+                  : 'All chai orders on Apni Chai are freshly brewed to order. Orders can be cancelled while in placed or confirmed status. Delivery times are typically 25–35 minutes depending on distance.'}
+              </p>
+              <p>
+                {isPrivacy
+                  ? 'Passwords are encrypted with bcrypt, and payment processing uses secure Razorpay verification. We never sell or share personal customer information.'
+                  : 'Online payments are verified securely before brewing begins. Cash on Delivery orders are settled upon doorstep handoff.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/menu')}
+                className="mt-2 bg-[#203F2D] hover:bg-[#294B36] text-white text-xs font-medium px-6 py-2.5 rounded-full cursor-pointer"
+              >
+                Explore Chai Menu
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     // Default: Home Page
     return (
       <Home

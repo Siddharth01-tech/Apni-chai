@@ -270,6 +270,7 @@ const getProductById = async (req, res) => {
 
 const getProductBySlug = async (req, res) => {
   try {
+    await ensureDefaultCatalog();
     const { slug } = req.params;
 
     if (!slug) {
@@ -306,6 +307,7 @@ const getProductBySlug = async (req, res) => {
 
 const getSignatureChais = async (req, res) => {
   try {
+    await ensureDefaultCatalog();
     // Look for popular signature chai types or available items
     const signatureTypes = ["masala", "ginger", "elaichi", "kulhad"];
 

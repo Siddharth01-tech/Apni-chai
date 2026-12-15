@@ -36,7 +36,7 @@ exports.protect = async (req, res, next) => {
     );
 
     // Fetch current user from MongoDB.
-    const user = await User.findById(decoded.sub).select("_id role isActive");
+    const user = await User.findById(decoded.sub).select("_id role email isActive");
 
     if (!user || !user.isActive) {
       return res.status(401).json({
@@ -49,6 +49,7 @@ exports.protect = async (req, res, next) => {
     req.user = {
       id: user._id.toString(),
       role: user.role,
+      email: user.email,
     };
 
     next();

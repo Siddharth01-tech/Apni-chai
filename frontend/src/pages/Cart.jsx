@@ -20,7 +20,6 @@ export default function Cart({ onNavigate }) {
     itemCount,
     subtotal,
     deliveryFee,
-    tax,
     totalAmount,
     freeDeliveryThreshold,
     amountNeededForFreeDelivery,
@@ -481,9 +480,9 @@ export default function Cart({ onNavigate }) {
 
                 <div className="flex justify-between items-center">
                   <span className="flex items-center gap-1">
-                    <span>Taxes & GST (5%)</span>
+                    <span>Taxes &amp; GST</span>
                   </span>
-                  <span className="font-semibold text-[#20251F]">₹{tax}</span>
+                  <span className="font-semibold text-[#203F2D]">Included</span>
                 </div>
 
                 <div className="flex justify-between items-center">

@@ -1,12 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { allChaiProducts, getProductBySlugOrId } from '../data/products';
 import { useAuth } from '../context/useAuth';
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.VITE_BACKEND_URL
-    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
-    : '/api/v1');
+import { API_BASE_URL } from '../utils/api';
 
 /**
  * ProductDetail Page Component for Apni Chai:
@@ -39,11 +34,25 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
     return backendMeta ? { ...baseProduct, ...backendMeta } : baseProduct;
   }, [baseProduct, backendMeta]);
 
-  // Customization selection state
-  const [selectedSize, setSelectedSize] = useState('small'); // 'small', 'medium', 'large'
-  const [selectedSugar, setSelectedSugar] = useState('Regular Sugar');
-  const [selectedMilk, setSelectedMilk] = useState('Dairy Milk');
-  const [selectedSpice, setSelectedSpice] = useState('Medium');
+  // Customization selection state (supports optional query defaults from Menu filters)
+  const initialQueryParams = useMemo(() => {
+    if (typeof window === 'undefined') return new URLSearchParams();
+    return new URLSearchParams(window.location.search);
+  }, []);
+
+  const [selectedSize, setSelectedSize] = useState(() => {
+    const qSize = initialQueryParams.get('size');
+    return ['small', 'medium', 'large'].includes(qSize) ? qSize : 'small';
+  });
+  const [selectedSugar, setSelectedSugar] = useState(
+    () => initialQueryParams.get('sugar') || 'Regular Sugar'
+  );
+  const [selectedMilk, setSelectedMilk] = useState(
+    () => initialQueryParams.get('milk') || 'Dairy Milk'
+  );
+  const [selectedSpice, setSelectedSpice] = useState(
+    () => initialQueryParams.get('spice') || 'Medium'
+  );
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
 
@@ -56,9 +65,22 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
         if (!res.ok) return;
         const data = await res.json();
         if (data.success && data.product && isMounted) {
+          const bp = data.product;
+          const mergedSizes = (baseProduct.sizes || []).map((localSize) => {
+            const matched = bp.sizes?.find(
+              (s) => s.name?.toLowerCase() === localSize.name.toLowerCase()
+            );
+            return matched ? { ...localSize, price: matched.price } : localSize;
+          });
+
           setBackendMeta({
-            backendId: data.product._id,
-            isAvailable: data.product.isAvailable ?? true,
+            backendId: bp._id,
+            name: bp.name || baseProduct.name,
+            description: bp.description || baseProduct.description,
+            chaiType: bp.chaiType || baseProduct.chaiType,
+            image: bp.image || baseProduct.image,
+            sizes: mergedSizes.length > 0 ? mergedSizes : baseProduct.sizes,
+            isAvailable: bp.isAvailable ?? true,
           });
 
           // Fetch reviews for this product
@@ -69,7 +91,7 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                 setReviews(revData.reviews);
               }
             })
-            .catch(() => {});
+            .catch(() => { });
 
           // Fetch ML pairings
           fetch(`${API_BASE_URL}/recommendations/pairings?chaiType=${encodeURIComponent(data.product.chaiType || '')}&productId=${encodeURIComponent(data.product._id)}`)
@@ -91,7 +113,7 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                 setMlPairings(mapped);
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       } catch {
         // Continue with local rich product representation
@@ -102,7 +124,7 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
     return () => {
       isMounted = false;
     };
-  }, [slug]);
+  }, [slug, baseProduct]);
 
   // Calculate dynamic price based on size
   const currentSizeObj = useMemo(() => {
@@ -174,11 +196,14 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
 
   // Add to cart handler
   const handleAddToCart = async () => {
+    if (product.isAvailable === false) return;
     setIsAdding(true);
     const cartItemPayload = {
       product: {
         id: product.id,
         _id: product.backendId || product.id,
+        slug: product.slug,
+        chaiType: product.chaiType,
         name: product.name,
         image: product.image,
         price: unitPrice,
@@ -229,7 +254,7 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
   return (
     <div className="bg-white min-h-screen pb-16 pt-6 sm:pt-8 text-[#20251F]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+
         {/* ============================================================ */}
         {/* BREADCRUMB NAVIGATION */}
         {/* ============================================================ */}
@@ -259,12 +284,12 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
         {/* TWO-COLUMN PRODUCT HERO */}
         {/* ============================================================ */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start mb-16">
-          
+
           {/* ---------------------------------------------------------- */}
           {/* LEFT COLUMN: PHOTOGRAPHY & DECOCTION STRENGTH */}
           {/* ---------------------------------------------------------- */}
           <div className="lg:col-span-6 flex flex-col gap-4">
-            
+
             {/* Main Product Image Card */}
             <div className="relative aspect-[4/3] sm:aspect-[1.15/1] w-full rounded-2xl overflow-hidden bg-[#EAF0EA] border border-[#E8EAE6] shadow-[0_4px_20px_rgba(0,0,0,0.04)]">
               <img
@@ -310,11 +335,10 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                 {[1, 2, 3].map((dot) => (
                   <span
                     key={dot}
-                    className={`w-2.5 h-2.5 rounded-full ${
-                      dot <= (product.decoctionStrength || 3)
+                    className={`w-2.5 h-2.5 rounded-full ${dot <= (product.decoctionStrength || 3)
                         ? 'bg-[#8B6532]'
                         : 'bg-[#D9DFD7]'
-                    }`}
+                      }`}
                   />
                 ))}
               </div>
@@ -326,7 +350,7 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
           {/* RIGHT COLUMN: PRODUCT INFO & CUSTOMIZATIONS */}
           {/* ---------------------------------------------------------- */}
           <div className="lg:col-span-6 flex flex-col gap-6 bg-transparent">
-            
+
             {/* Tagline & Freshly Simmered Status */}
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold text-[#666B65] tracking-widest uppercase">
@@ -378,11 +402,10 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                       key={sizeItem.name}
                       type="button"
                       onClick={() => setSelectedSize(sizeItem.name)}
-                      className={`py-3 px-3 rounded-xl text-center transition-all cursor-pointer border ${
-                        isSelected
+                      className={`py-3 px-3 rounded-xl text-center transition-all cursor-pointer border ${isSelected
                           ? 'bg-[#203F2D] text-white border-[#203F2D] shadow-sm font-semibold'
                           : 'bg-[#F2F4F0] text-[#20251F] border-transparent hover:bg-[#EAF0EA]'
-                      }`}
+                        }`}
                     >
                       <div className="text-xs font-semibold">
                         {sizeItem.label}
@@ -409,11 +432,10 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                       key={opt}
                       type="button"
                       onClick={() => setSelectedSugar(opt)}
-                      className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-all text-center cursor-pointer border ${
-                        isSelected
+                      className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-all text-center cursor-pointer border ${isSelected
                           ? 'bg-[#203F2D] text-white border-[#203F2D] font-semibold'
                           : 'bg-[#F2F4F0] text-[#20251F] border-transparent hover:bg-[#EAF0EA]'
-                      }`}
+                        }`}
                     >
                       {opt}
                     </button>
@@ -435,11 +457,10 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                       key={opt}
                       type="button"
                       onClick={() => setSelectedMilk(opt)}
-                      className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-all text-center cursor-pointer border ${
-                        isSelected
+                      className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-all text-center cursor-pointer border ${isSelected
                           ? 'bg-[#203F2D] text-white border-[#203F2D] font-semibold'
                           : 'bg-[#F2F4F0] text-[#20251F] border-transparent hover:bg-[#EAF0EA]'
-                      }`}
+                        }`}
                     >
                       {opt}
                     </button>
@@ -461,11 +482,10 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                       key={opt}
                       type="button"
                       onClick={() => setSelectedSpice(opt)}
-                      className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-all text-center cursor-pointer border ${
-                        isSelected
+                      className={`py-2 px-2.5 rounded-lg text-xs font-medium transition-all text-center cursor-pointer border ${isSelected
                           ? 'bg-[#203F2D] text-white border-[#203F2D] font-semibold'
                           : 'bg-[#F2F4F0] text-[#20251F] border-transparent hover:bg-[#EAF0EA]'
-                      }`}
+                        }`}
                     >
                       {opt}
                     </button>
@@ -503,10 +523,12 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
               <button
                 type="button"
                 onClick={handleAddToCart}
-                disabled={isAdding}
-                className="flex-1 bg-[#203F2D] hover:bg-[#294B36] active:scale-[0.99] text-white text-sm font-semibold py-3.5 px-6 rounded-xl transition-all duration-200 shadow-sm hover:shadow cursor-pointer flex items-center justify-center gap-2"
+                disabled={isAdding || product.isAvailable === false}
+                className="flex-1 bg-[#203F2D] hover:bg-[#294B36] disabled:opacity-60 active:scale-[0.99] text-white text-sm font-semibold py-3.5 px-6 rounded-xl transition-all duration-200 shadow-sm hover:shadow cursor-pointer flex items-center justify-center gap-2"
               >
-                {isAdding ? (
+                {product.isAvailable === false ? (
+                  <span>Currently Unavailable</span>
+                ) : isAdding ? (
                   <span>Adding to Cart...</span>
                 ) : (
                   <span>Add to Cart • ₹{totalPrice}</span>
@@ -619,11 +641,10 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
           </div>
 
           {reviewNotice && (
-            <div className={`mb-5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm ${
-              reviewNotice.type === 'success'
+            <div className={`mb-5 px-4 py-2.5 rounded-xl border text-xs sm:text-sm ${reviewNotice.type === 'success'
                 ? 'bg-[#EDF7EE] border-[#CDE9D0] text-[#1D6329]'
                 : 'bg-[#FEECEB] border-[#FECDCA] text-[#B42318]'
-            }`}>
+              }`}>
               {reviewNotice.text}
             </div>
           )}
@@ -656,9 +677,8 @@ export default function ProductDetail({ slug, onNavigate, onAddToCart }) {
                         key={star}
                         type="button"
                         onClick={() => setReviewRating(star)}
-                        className={`text-xl cursor-pointer ${
-                          star <= reviewRating ? 'text-[#8B6532]' : 'text-[#D9DFD7]'
-                        }`}
+                        className={`text-xl cursor-pointer ${star <= reviewRating ? 'text-[#8B6532]' : 'text-[#D9DFD7]'
+                          }`}
                       >
                         ★
                       </button>

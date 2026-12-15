@@ -1,18 +1,54 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import SectionHeading from '../components/SectionHeading';
 import ProductCard from '../components/ProductCard';
-import { signatureChaiProducts } from '../data/products';
+import { signatureChaiProducts, getProductBySlugOrId } from '../data/products';
+import { API_BASE_URL } from '../utils/api';
 import heroChaiImg from '../assets/hero-chai.jpg';
 import ourStoryImg from '../assets/our-story.jpg';
 
 /**
  * Apni Chai Homepage:
  * - Hero Section (two-column: editorial typography + premium ceramic chai photograph)
- * - Signature Chai (three product cards in 1 row on desktop)
+ * - Signature Chai (three product cards synced with backend signature endpoint)
  * - Our Story (two-column: authentic chai image + brand story)
  * - Why Apni Chai? (two-column: value proposition + 3 feature icons)
  */
 export default function Home({ onAddToCart, onNavigate }) {
+  const [signatureProducts, setSignatureProducts] = useState(signatureChaiProducts);
+
+  useEffect(() => {
+    let isMounted = true;
+    fetch(`${API_BASE_URL}/products/signature`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!isMounted || !data?.success || !Array.isArray(data.products) || data.products.length === 0) {
+          return;
+        }
+        const merged = data.products.slice(0, 3).map((bp) => {
+          const localMatch = getProductBySlugOrId(bp.slug || bp.chaiType);
+          const firstPrice = bp.sizes?.[0]?.price || localMatch?.price || 40;
+          return {
+            ...localMatch,
+            id: bp._id,
+            backendId: bp._id,
+            slug: bp.slug,
+            name: bp.name,
+            description: bp.description,
+            price: firstPrice,
+            formattedPrice: `₹${firstPrice}`,
+            image: bp.image || localMatch?.image,
+          };
+        });
+        if (merged.length > 0) {
+          setSignatureProducts(merged);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const handleOrderClick = (product) => {
     if (onNavigate) {
       onNavigate(`/menu/${product.slug || product.id}`);
@@ -140,7 +176,7 @@ export default function Home({ onAddToCart, onNavigate }) {
 
           {/* Product Cards Grid: Exactly 3 cards in 1 row on desktop */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 max-w-5xl mx-auto">
-            {signatureChaiProducts.map((product) => (
+            {signatureProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}

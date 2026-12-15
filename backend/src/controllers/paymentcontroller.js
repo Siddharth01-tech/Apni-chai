@@ -103,6 +103,7 @@ const createPaymentOrder = async (req, res) => {
 
 const verifyPayment = async (req, res) => {
   try {
+    const userId = req.user?.id || req.user?._id;
     const {
       orderId,
       razorpay_order_id,
@@ -125,9 +126,23 @@ const verifyPayment = async (req, res) => {
       });
     }
 
+    if (order.user.toString() !== userId && req.user?.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized to verify payment for this order.",
+      });
+    }
+
     const key_secret = process.env.RAZORPAY_KEY_SECRET;
 
-    if (key_secret && razorpay_order_id && razorpay_payment_id && razorpay_signature) {
+    if (key_secret) {
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({
+          success: false,
+          message: "Missing Razorpay payment verification parameters.",
+        });
+      }
+
       const generatedSignature = crypto
         .createHmac("sha256", key_secret)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
@@ -174,6 +189,7 @@ const verifyPayment = async (req, res) => {
 
 const getPaymentByOrderId = async (req, res) => {
   try {
+    const userId = req.user?.id || req.user?._id;
     const { orderId } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(orderId)) {
@@ -188,6 +204,13 @@ const getPaymentByOrderId = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "No payment record found for this order.",
+      });
+    }
+
+    if (payment.user.toString() !== userId && req.user?.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized to view payment record for this order.",
       });
     }
 

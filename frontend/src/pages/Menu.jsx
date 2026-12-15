@@ -1,11 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { allChaiProducts } from '../data/products';
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.VITE_BACKEND_URL
-    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
-    : '/api/v1');
+import { allChaiProducts, getProductBySlugOrId } from '../data/products';
+import { API_BASE_URL } from '../utils/api';
 
 /**
  * Menu Page Component for Apni Chai:
@@ -26,7 +21,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
     return new URLSearchParams(window.location.search).get('q') || '';
   });
   const [selectedTypes, setSelectedTypes] = useState([]);
-  const [maxPrice, setMaxPrice] = useState(80);
+  const [maxPrice, setMaxPrice] = useState(150);
   const [selectedSize, setSelectedSize] = useState('all'); // 'all', 'small', 'medium', 'large'
   const [sweetness, setSweetness] = useState('Regular Sugar');
   const [milkBase, setMilkBase] = useState('Dairy Milk');
@@ -34,18 +29,18 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
   const [sortBy, setSortBy] = useState('recommended');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // Sync products from backend API if available
+  // Sync products from backend API if available (including new admin-created products)
   useEffect(() => {
     let isMounted = true;
     const fetchBackendProducts = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/products?isAvailable=true`);
+        const res = await fetch(`${API_BASE_URL}/products?isAvailable=true&limit=50`);
         if (!res.ok) return;
         const data = await res.json();
         if (data.success && Array.isArray(data.products) && data.products.length > 0) {
           if (!isMounted) return;
-          // Merge backend IDs and live prices with rich local asset data
-          const merged = allChaiProducts.map((localProd) => {
+          const matchedIds = new Set();
+          const mergedLocal = allChaiProducts.map((localProd) => {
             const matchedBackend = data.products.find(
               (bp) =>
                 bp.slug === localProd.slug ||
@@ -53,16 +48,46 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
                 bp.name.toLowerCase() === localProd.name.toLowerCase()
             );
             if (matchedBackend) {
+              matchedIds.add(matchedBackend._id);
               return {
                 ...localProd,
                 backendId: matchedBackend._id,
+                name: matchedBackend.name || localProd.name,
+                description: matchedBackend.description || localProd.description,
                 isAvailable: matchedBackend.isAvailable ?? true,
                 startingPrice: matchedBackend.sizes?.[0]?.price || localProd.startingPrice,
+                image: matchedBackend.image || localProd.image,
               };
             }
             return localProd;
           });
-          setProducts(merged);
+
+          const extraBackendProducts = data.products
+            .filter((bp) => !matchedIds.has(bp._id))
+            .map((bp) => {
+              const fallback = getProductBySlugOrId(bp.chaiType);
+              const firstPrice = bp.sizes?.[0]?.price || 40;
+              return {
+                id: bp._id,
+                backendId: bp._id,
+                slug: bp.slug,
+                name: bp.name,
+                badge: 'Artisanal Selection',
+                description: bp.description,
+                startingPrice: firstPrice,
+                price: firstPrice,
+                image: bp.image || fallback?.image,
+                chaiType: bp.chaiType || 'other',
+                isAvailable: bp.isAvailable ?? true,
+                sizes: (bp.sizes || []).map((s) => ({
+                  name: s.name,
+                  label: s.name.charAt(0).toUpperCase() + s.name.slice(1),
+                  price: s.price,
+                })),
+              };
+            });
+
+          setProducts([...mergedLocal, ...extraBackendProducts]);
         }
       } catch {
         // Fall back gracefully to static products
@@ -97,7 +122,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
   // Clear all filters
   const handleClearAll = () => {
     setSelectedTypes([]);
-    setMaxPrice(80);
+    setMaxPrice(150);
     setSelectedSize('all');
     setSweetness('Regular Sugar');
     setMilkBase('Dairy Milk');
@@ -147,12 +172,20 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
       });
   }, [products, searchQuery, selectedTypes, maxPrice, selectedSize, sortBy]);
 
-  // Navigate to product detail
+  // Navigate to product detail preserving selected customization preferences
   const handleViewDetails = (product) => {
+    const params = new URLSearchParams();
+    if (selectedSize !== 'all') params.set('size', selectedSize);
+    if (sweetness) params.set('sugar', sweetness);
+    if (milkBase) params.set('milk', milkBase === 'Plant-based Milk' ? 'Oat Milk' : milkBase);
+    if (spiceStrength) params.set('spice', spiceStrength.replace(' Spice', ''));
+    const qs = params.toString();
+    const targetUrl = `/menu/${product.slug}${qs ? `?${qs}` : ''}`;
+
     if (onNavigate) {
-      onNavigate(`/menu/${product.slug}`);
+      onNavigate(targetUrl);
     } else {
-      window.location.href = `/menu/${product.slug}`;
+      window.location.href = targetUrl;
     }
   };
 
@@ -296,7 +329,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
                 <input
                   type="range"
                   min="20"
-                  max="80"
+                  max="150"
                   step="5"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(Number(e.target.value))}
@@ -305,8 +338,8 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
                 />
                 <div className="flex justify-between text-[11px] text-[#666B65] mt-1.5 font-medium">
                   <span>₹20</span>
-                  <span>₹50</span>
-                  <span>₹80</span>
+                  <span>₹85</span>
+                  <span>₹150</span>
                 </div>
               </div>
             </div>

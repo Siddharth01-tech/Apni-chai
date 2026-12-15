@@ -1,12 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthContext } from './authContextInstance';
-
-// Resolve backend API base URL from Vite environment variables
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.VITE_BACKEND_URL
-    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
-    : '/api/v1');
+import { API_BASE_URL, formatApiError } from '../utils/api';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -26,11 +20,37 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(true);
 
-  // Validate session on mount if token exists
+  const clearSession = useCallback(() => {
+    try {
+      localStorage.removeItem('apnichai_token');
+      localStorage.removeItem('apnichai_user');
+    } catch {}
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  const persistSession = useCallback((accessToken, userData) => {
+    if (accessToken) {
+      try {
+        localStorage.setItem('apnichai_token', accessToken);
+      } catch {}
+      setToken(accessToken);
+    }
+    if (userData) {
+      try {
+        localStorage.setItem('apnichai_user', JSON.stringify(userData));
+      } catch {}
+      setUser(userData);
+    }
+  }, []);
+
+  // Validate session on mount and attempt refresh-cookie rotation if access token expired
   useEffect(() => {
+    let isMounted = true;
+
     async function loadUser() {
       if (!token) {
-        setLoading(false);
+        if (isMounted) setLoading(false);
         return;
       }
 
@@ -39,28 +59,52 @@ export function AuthProvider({ children }) {
           headers: {
             Authorization: `Bearer ${token}`,
           },
+          credentials: 'include',
         });
 
         const data = await response.json();
         if (response.ok && data.success) {
-          setUser(data.user);
-          localStorage.setItem('apnichai_user', JSON.stringify(data.user));
-        } else {
-          // Token invalid or expired
-          localStorage.removeItem('apnichai_token');
-          localStorage.removeItem('apnichai_user');
-          setToken(null);
-          setUser(null);
+          if (isMounted) {
+            setUser(data.user);
+            try {
+              localStorage.setItem('apnichai_user', JSON.stringify(data.user));
+            } catch {}
+          }
+        } else if (response.status === 401) {
+          // Try rotating access token via HTTP-only refresh cookie
+          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+          });
+          const refreshData = await refreshRes.json().catch(() => ({}));
+
+          if (refreshRes.ok && refreshData.success && refreshData.accessToken) {
+            const meRes = await fetch(`${API_BASE_URL}/auth/me`, {
+              headers: { Authorization: `Bearer ${refreshData.accessToken}` },
+              credentials: 'include',
+            });
+            const meData = await meRes.json().catch(() => ({}));
+            if (isMounted && meRes.ok && meData.success) {
+              persistSession(refreshData.accessToken, meData.user);
+              return;
+            }
+          }
+          if (isMounted) clearSession();
+        } else if (isMounted) {
+          clearSession();
         }
       } catch (err) {
         console.warn('Auth verification network error:', err);
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     }
 
     loadUser();
-  }, [token]);
+    return () => {
+      isMounted = false;
+    };
+  }, [token, clearSession, persistSession]);
 
   // Login action
   const login = async (email, password) => {
@@ -68,6 +112,7 @@ export function AuthProvider({ children }) {
       const response = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email, password }),
       });
 
@@ -77,24 +122,12 @@ export function AuthProvider({ children }) {
         throw new Error(data.message || 'Invalid email or password.');
       }
 
-      if (data.accessToken) {
-        localStorage.setItem('apnichai_token', data.accessToken);
-        setToken(data.accessToken);
-      }
-
-      if (data.user) {
-        localStorage.setItem('apnichai_user', JSON.stringify(data.user));
-        setUser(data.user);
-      }
-
+      persistSession(data.accessToken, data.user);
       return { success: true, user: data.user, message: data.message };
     } catch (error) {
-      const isNetworkError = error?.name === 'TypeError' || error?.message === 'Failed to fetch';
       return {
         success: false,
-        message: isNetworkError
-          ? 'Unable to reach the Apni Chai server. Please ensure the backend is running on port 3000.'
-          : error.message,
+        message: formatApiError(error, 'Unable to sign in.'),
       };
     }
   };
@@ -105,6 +138,7 @@ export function AuthProvider({ children }) {
       const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ name, email, phone, password }),
       });
 
@@ -114,42 +148,23 @@ export function AuthProvider({ children }) {
         throw new Error(data.message || 'Failed to create account.');
       }
 
-      if (data.accessToken) {
-        localStorage.setItem('apnichai_token', data.accessToken);
-        setToken(data.accessToken);
-      }
-
-      if (data.user) {
-        localStorage.setItem('apnichai_user', JSON.stringify(data.user));
-        setUser(data.user);
-      }
-
+      persistSession(data.accessToken, data.user);
       return { success: true, user: data.user, message: data.message };
     } catch (error) {
-      const isNetworkError = error?.name === 'TypeError' || error?.message === 'Failed to fetch';
       return {
         success: false,
-        message: isNetworkError
-          ? 'Unable to reach the Apni Chai server. Please ensure the backend is running on port 3000.'
-          : error.message,
+        message: formatApiError(error, 'Unable to create account.'),
       };
     }
   };
 
   // Set session directly (used by OTP login verification)
-  const setAuthSession = (accessToken, userData) => {
-    if (accessToken) {
-      localStorage.setItem('apnichai_token', accessToken);
-      setToken(accessToken);
-    }
-    if (userData) {
-      localStorage.setItem('apnichai_user', JSON.stringify(userData));
-      setUser(userData);
-    }
-  };
+  const setAuthSession = useCallback((accessToken, userData) => {
+    persistSession(accessToken, userData);
+  }, [persistSession]);
 
   // Update user in context & localStorage after profile/preference/address changes
-  const updateUser = (updatedUser) => {
+  const updateUser = useCallback((updatedUser) => {
     setUser(updatedUser);
     try {
       if (updatedUser) {
@@ -160,7 +175,7 @@ export function AuthProvider({ children }) {
     } catch (err) {
       console.warn('Failed to update user in localStorage:', err);
     }
-  };
+  }, []);
 
   // Logout action
   const logout = async () => {
@@ -171,15 +186,13 @@ export function AuthProvider({ children }) {
           headers: {
             Authorization: `Bearer ${token}`,
           },
+          credentials: 'include',
         });
       }
     } catch (err) {
       console.warn('Logout error:', err);
     } finally {
-      localStorage.removeItem('apnichai_token');
-      localStorage.removeItem('apnichai_user');
-      setToken(null);
-      setUser(null);
+      clearSession();
     }
   };
 

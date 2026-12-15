@@ -1,13 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { CartContext } from './cartContextInstance';
 import { useAuth } from './useAuth';
 import { getProductBySlugOrId } from '../data/products';
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.VITE_BACKEND_URL
-    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
-    : '/api/v1');
+import { API_BASE_URL } from '../utils/api';
 
 const CART_STORAGE_KEY = 'apnichai_cart';
 
@@ -22,9 +17,10 @@ export function CartProvider({ children }) {
     }
   });
   const [backendCartId, setBackendCartId] = useState(null);
+  const itemsRef = useRef(items);
 
-  // Sync to local storage whenever items change
   useEffect(() => {
+    itemsRef.current = items;
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
     } catch (err) {
@@ -38,7 +34,6 @@ export function CartProvider({ children }) {
     const size = (rawItem.size || 'medium').toLowerCase();
     const qty = Math.max(1, parseInt(rawItem.quantity, 10) || 1);
 
-    // Calculate unit price from sizes array or direct unitPrice
     let unitPrice = rawItem.unitPrice || prod.price || 0;
     if (Array.isArray(prod.sizes)) {
       const matched = prod.sizes.find(
@@ -82,23 +77,50 @@ export function CartProvider({ children }) {
     };
   }, []);
 
-  // Fetch cart from backend if authenticated
+  // Fetch cart from backend (and sync any local guest items if DB cart is empty)
   const fetchBackendCart = useCallback(async () => {
     if (!isAuthenticated || !token) return;
 
     try {
       const res = await fetch(`${API_BASE_URL}/cart`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       const data = await res.json();
       if (res.ok && data.success && data.cart) {
         setBackendCartId(data.cart._id);
         if (Array.isArray(data.cart.items) && data.cart.items.length > 0) {
-          const backendItems = data.cart.items.map(formatItem);
-          setItems(backendItems);
+          setItems(data.cart.items.map(formatItem));
+        } else if (itemsRef.current.length > 0) {
+          // Push guest cart items up to MongoDB cart
+          let latestCart = null;
+          for (const localItem of itemsRef.current) {
+            const prodId = localItem.product?._id || localItem.product?.id;
+            const isObjectId = typeof prodId === 'string' && /^[0-9a-fA-F]{24}$/.test(prodId);
+            const pushRes = await fetch(`${API_BASE_URL}/cart`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                productId: isObjectId ? prodId : undefined,
+                slug: localItem.product?.slug || localItem.product?.id,
+                name: localItem.name,
+                chaiType: localItem.product?.chaiType,
+                size: localItem.size,
+                quantity: localItem.quantity,
+                customization: localItem.customization,
+              }),
+            });
+            const pushData = await pushRes.json().catch(() => ({}));
+            if (pushRes.ok && pushData.success && pushData.cart) {
+              latestCart = pushData.cart;
+            }
+          }
+          if (latestCart && Array.isArray(latestCart.items)) {
+            setItems(latestCart.items.map(formatItem));
+          }
         }
       }
     } catch (err) {
@@ -106,21 +128,46 @@ export function CartProvider({ children }) {
     }
   }, [isAuthenticated, token, formatItem]);
 
-  // Load backend cart on auth state change
   useEffect(() => {
     let isMounted = true;
     if (isAuthenticated && token) {
       fetch(`${API_BASE_URL}/cart`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       })
         .then((res) => res.json())
-        .then((data) => {
-          if (isMounted && data.success && data.cart) {
-            setBackendCartId(data.cart._id);
-            if (Array.isArray(data.cart.items) && data.cart.items.length > 0) {
-              setItems(data.cart.items.map(formatItem));
+        .then(async (data) => {
+          if (!isMounted || !data.success || !data.cart) return;
+          setBackendCartId(data.cart._id);
+          if (Array.isArray(data.cart.items) && data.cart.items.length > 0) {
+            setItems(data.cart.items.map(formatItem));
+          } else if (itemsRef.current.length > 0) {
+            let latestCart = null;
+            for (const localItem of itemsRef.current) {
+              const prodId = localItem.product?._id || localItem.product?.id;
+              const isObjectId = typeof prodId === 'string' && /^[0-9a-fA-F]{24}$/.test(prodId);
+              const pushRes = await fetch(`${API_BASE_URL}/cart`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                  productId: isObjectId ? prodId : undefined,
+                  slug: localItem.product?.slug || localItem.product?.id,
+                  name: localItem.name,
+                  chaiType: localItem.product?.chaiType,
+                  size: localItem.size,
+                  quantity: localItem.quantity,
+                  customization: localItem.customization,
+                }),
+              });
+              const pushData = await pushRes.json().catch(() => ({}));
+              if (pushRes.ok && pushData.success && pushData.cart) {
+                latestCart = pushData.cart;
+              }
+            }
+            if (isMounted && latestCart && Array.isArray(latestCart.items)) {
+              setItems(latestCart.items.map(formatItem));
             }
           }
         })
@@ -133,7 +180,7 @@ export function CartProvider({ children }) {
     };
   }, [isAuthenticated, token, formatItem]);
 
-  // Derived calculations matching backend ordercontroller.js
+  // Derived calculations aligned strictly with backend ordercontroller.js
   const itemCount = useMemo(() => {
     return items.reduce((sum, item) => sum + (item.quantity || 1), 0);
   }, [items]);
@@ -142,11 +189,10 @@ export function CartProvider({ children }) {
     return items.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
   }, [items]);
 
-  // Free delivery threshold is ₹199 (backend ordercontroller.js: deliveryFee = subtotal >= 199 ? 0 : 30)
   const FREE_DELIVERY_THRESHOLD = 199;
   const deliveryFee = useMemo(() => {
     if (subtotal === 0) return 0;
-    return subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 30;
+    return subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 25;
   }, [subtotal]);
 
   const amountNeededForFreeDelivery = useMemo(() => {
@@ -154,16 +200,14 @@ export function CartProvider({ children }) {
     return FREE_DELIVERY_THRESHOLD - subtotal;
   }, [subtotal]);
 
-  // 5% GST tax (backend ordercontroller.js: Math.round(subtotal * 0.05))
-  const tax = useMemo(() => {
-    return Math.round(subtotal * 0.05);
-  }, [subtotal]);
+  // Menu prices are tax-inclusive matching backend Order totalAmount = subtotal + deliveryFee
+  const tax = 0;
 
   const totalAmount = useMemo(() => {
     return subtotal + deliveryFee + tax;
   }, [subtotal, deliveryFee, tax]);
 
-  // Remove single item (defined before updateQuantity)
+  // Remove single item
   const removeFromCart = useCallback(async (itemId) => {
     setItems((prevItems) => prevItems.filter((item) => item._id !== itemId));
 
@@ -172,9 +216,7 @@ export function CartProvider({ children }) {
       try {
         const res = await fetch(`${API_BASE_URL}/cart/item/${itemId}`, {
           method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json();
         if (res.ok && data.success && data.cart) {
@@ -192,7 +234,6 @@ export function CartProvider({ children }) {
     const productId = formatted.product._id || formatted.product.id;
     const isObjectId = typeof productId === 'string' && /^[0-9a-fA-F]{24}$/.test(productId);
 
-    // Optimistically update local state
     setItems((prevItems) => {
       const existingIdx = prevItems.findIndex(
         (i) =>
@@ -212,12 +253,10 @@ export function CartProvider({ children }) {
           totalPrice: copy[existingIdx].unitPrice * newQty,
         };
         return copy;
-      } else {
-        return [...prevItems, formatted];
       }
+      return [...prevItems, formatted];
     });
 
-    // Sync to backend if authenticated (supports MongoDB ObjectId or slug)
     const slug = formatted.product.slug || formatted.product.id;
     if (isAuthenticated && token && (isObjectId || slug)) {
       try {
@@ -269,7 +308,6 @@ export function CartProvider({ children }) {
       })
     );
 
-    // If authenticated and itemId is a MongoDB ObjectId, sync with backend
     const isObjectId = typeof itemId === 'string' && /^[0-9a-fA-F]{24}$/.test(itemId);
     if (isAuthenticated && token && isObjectId) {
       try {
@@ -302,9 +340,7 @@ export function CartProvider({ children }) {
       try {
         await fetch(`${API_BASE_URL}/cart`, {
           method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
       } catch (err) {
         console.warn('Backend clear cart failed:', err.message);

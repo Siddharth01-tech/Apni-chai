@@ -10,20 +10,45 @@ const generateNumericOtp = () => {
   return crypto.randomInt(100000, 999999).toString();
 };
 
+const hashToken = (token) => {
+  return crypto.createHash("sha256").update(token).digest("hex");
+};
+
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.COOKIE_SAME_SITE || "lax",
+  path: "/api/v1/auth",
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+});
+
 /**
- * Generate JWT tokens for OTP-based quick login.
+ * Generate JWT access + refresh tokens for OTP-based quick login.
  */
 const generateAuthTokens = (user) => {
+  if (!process.env.JWT_ACCESS_SECRET || !process.env.JWT_REFRESH_SECRET) {
+    throw new Error("Server JWT secrets are not configured.");
+  }
+
   const accessToken = jwt.sign(
     { role: user.role },
-    process.env.JWT_ACCESS_SECRET || "apni_chai_secret",
+    process.env.JWT_ACCESS_SECRET,
     {
       subject: user._id.toString(),
       expiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
     }
   );
 
-  return { accessToken };
+  const refreshToken = jwt.sign(
+    { tokenVersion: 1 },
+    process.env.JWT_REFRESH_SECRET,
+    {
+      subject: user._id.toString(),
+      expiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
+    }
+  );
+
+  return { accessToken, refreshToken };
 };
 
 const sendOtp = async (req, res) => {
@@ -39,6 +64,30 @@ const sendOtp = async (req, res) => {
 
     const normalizedEmail = email ? email.trim().toLowerCase() : undefined;
     const normalizedPhone = phone ? phone.trim() : undefined;
+
+    if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address.",
+      });
+    }
+
+    if (purpose === "login") {
+      const userQuery = normalizedEmail ? { email: normalizedEmail } : { phone: normalizedPhone };
+      const existingUser = await User.findOne(userQuery).select("_id isActive");
+      if (!existingUser) {
+        return res.status(404).json({
+          success: false,
+          message: "No account found with this email or phone number.",
+        });
+      }
+      if (!existingUser.isActive) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account is inactive. Please contact support.",
+        });
+      }
+    }
 
     const query = { purpose };
     if (normalizedEmail) query.email = normalizedEmail;
@@ -58,19 +107,20 @@ const sendOtp = async (req, res) => {
       expiresAt,
     });
 
-    console.log(`[Apni Chai OTP] Code for ${normalizedEmail || normalizedPhone}: ${otpCode}`);
+    if (process.env.NODE_ENV !== "production") {
+      console.log(`[Apni Chai OTP] Code for ${normalizedEmail || normalizedPhone}: ${otpCode}`);
+    }
 
     return res.status(200).json({
       success: true,
       message: `OTP sent successfully to ${normalizedEmail || normalizedPhone}. Valid for 5 minutes.`,
-      // Expose OTP in development mode for easy API testing
       ...(process.env.NODE_ENV !== "production" && { devOtp: otpCode }),
     });
   } catch (error) {
     console.error("Send OTP error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Failed to send OTP.",
+      message: "Failed to send OTP.",
     });
   }
 };
@@ -106,7 +156,6 @@ const verifyOtp = async (req, res) => {
       });
     }
 
-    // Rate limiting brute force attempts
     if (otpRecord.attempts >= 3) {
       await Otp.deleteOne({ _id: otpRecord._id });
       return res.status(429).json({
@@ -115,7 +164,7 @@ const verifyOtp = async (req, res) => {
       });
     }
 
-    if (otpRecord.otp !== otp.trim()) {
+    if (otpRecord.otp !== String(otp).trim()) {
       otpRecord.attempts += 1;
       await otpRecord.save();
       return res.status(400).json({
@@ -125,28 +174,43 @@ const verifyOtp = async (req, res) => {
       });
     }
 
-    // Mark as verified
     otpRecord.verified = true;
     await otpRecord.save();
 
-    // If purpose is 'login', automatically sign in or retrieve user
     if (purpose === "login") {
       const userQuery = normalizedEmail ? { email: normalizedEmail } : { phone: normalizedPhone };
-      let user = await User.findOne(userQuery);
+      const user = await User.findOne(userQuery).select("+refreshTokenHash");
 
-      if (user) {
-        const { accessToken } = generateAuthTokens(user);
-        const userObj = user.toObject();
-        delete userObj.password;
-        delete userObj.refreshTokenHash;
-
-        return res.status(200).json({
-          success: true,
-          message: "OTP verified successfully. Login successful.",
-          accessToken,
-          user: userObj,
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "No registered account found for this email or phone.",
         });
       }
+
+      if (!user.isActive) {
+        return res.status(403).json({
+          success: false,
+          message: "Your account is inactive. Please contact support.",
+        });
+      }
+
+      const { accessToken, refreshToken } = generateAuthTokens(user);
+      user.refreshTokenHash = hashToken(refreshToken);
+      await user.save();
+
+      res.cookie("refreshToken", refreshToken, getCookieOptions());
+
+      const userObj = user.toObject();
+      delete userObj.password;
+      delete userObj.refreshTokenHash;
+
+      return res.status(200).json({
+        success: true,
+        message: "OTP verified successfully. Login successful.",
+        accessToken,
+        user: userObj,
+      });
     }
 
     return res.status(200).json({
@@ -158,7 +222,7 @@ const verifyOtp = async (req, res) => {
     console.error("Verify OTP error:", error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || "Failed to verify OTP.",
+      message: "Failed to verify OTP.",
     });
   }
 };
