@@ -4,6 +4,7 @@ import { useAuth } from './context/useAuth';
 import { CartProvider } from './context/CartContext';
 import { useCart } from './context/useCart';
 import Navbar from './components/Navbar';
+import AdminNavbar from './components/AdminNavbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Auth from './pages/Auth';
@@ -26,7 +27,7 @@ import DeliveryDashboard from './pages/DeliveryDashboard';
  * - Real-time Cart synchronization & toast feedback
  */
 function MainApp() {
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const { itemCount, addToCart } = useCart();
   const [toastMessage, setToastMessage] = useState(null);
   const [currentPath, setCurrentPath] = useState(() => {
@@ -87,7 +88,27 @@ function MainApp() {
     return <Auth initialMode={initialMode} onNavigate={navigate} />;
   }
 
-  // Explicit auth routes when already signed in
+  // Dedicated Admin-Only Shell: removes customer navbar (Home, Menu, Discover, My Orders, Cart) & footer
+  if (user?.role === 'admin') {
+    const isDeliveryConsole = currentPath === '/delivery' || currentPath.startsWith('/delivery');
+    return (
+      <div className="min-h-screen bg-white text-[#20251F] flex flex-col justify-between selection:bg-[#EAF0EA] selection:text-[#203F2D]">
+        <AdminNavbar onNavigate={navigate} currentPath={isDeliveryConsole ? '/delivery' : '/admin'} />
+        <main className="flex-grow">
+          {isDeliveryConsole ? (
+            <DeliveryDashboard onNavigate={navigate} />
+          ) : (
+            <AdminDashboard onNavigate={navigate} />
+          )}
+        </main>
+        <footer className="border-t border-[#E8EAE6] bg-[#FAF8F5] py-5 text-center text-xs text-[#666B65]">
+          © 2026 Apni Chai · Admin Operations Portal
+        </footer>
+      </div>
+    );
+  }
+
+  // Explicit auth routes when already signed in as non-admin
   if (currentPath === '/login' || currentPath === '/signin') {
     return <Auth initialMode="login" onNavigate={navigate} />;
   }
