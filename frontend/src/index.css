@@ -7,8 +7,8 @@
   --color-text-main: #20251F;
   --color-text-muted: #666B65;
   --color-border-subtle: #E8EAE6;
-  --font-serif: "Playfair Display", Georgia, serif;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Plus Jakarta Sans", "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
 }
 
 :root {
@@ -30,15 +30,32 @@ body {
   background-color: #FFFFFF;
   color: #20251F;
   font-family: var(--font-sans);
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom utility for serif font */
+/* Display heading utility mapped to clean modern geometric sans */
 .font-serif {
-  font-family: "Playfair Display", Georgia, serif;
+  font-family: "Plus Jakarta Sans", "DM Sans", system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .font-sans {
-  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-family: "DM Sans", system-ui, -apple-system, sans-serif;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.18s ease-out both;
 }

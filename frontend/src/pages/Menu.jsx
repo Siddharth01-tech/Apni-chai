@@ -210,7 +210,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
           </div>
 
           {/* Heading */}
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-semibold text-[#1C2A1E] tracking-tight leading-tight">
+          <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#1C2A1E] tracking-[-0.025em] leading-tight">
             Explore Our Chai
           </h1>
 
@@ -256,7 +256,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
           {/* LEFT SIDEBAR: FILTERS CARD */}
           {/* ---------------------------------------------------------- */}
           <aside
-            className={`lg:col-span-3 bg-white border border-[#E8EAE6] rounded-2xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] ${
+            className={`lg:col-span-3 lg:sticky lg:top-24 bg-white border border-[#E8EAE6] rounded-2xl p-5 sm:p-6 shadow-[0_2px_12px_rgba(0,0,0,0.03)] ${
               mobileFilterOpen ? 'block' : 'hidden lg:block'
             }`}
           >
@@ -499,6 +499,22 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
               </div>
             </div>
 
+            {/* Results Summary Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#666B65]">
+              <span>
+                Showing <strong className="text-[#20251F]">{filteredProducts.length}</strong> of {products.length} handcrafted brews
+              </span>
+              {(searchQuery || selectedTypes.length > 0 || maxPrice < 150 || selectedSize !== 'all') && (
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="text-[#203F2D] font-semibold hover:underline cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+
             {/* Products Grid (3 Columns on Desktop) */}
             {filteredProducts.length === 0 ? (
               <div className="bg-white rounded-2xl border border-[#E8EAE6] p-12 text-center my-6">
@@ -519,9 +535,10 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {filteredProducts.map((chai) => (
-                  <div
+                  <article
                     key={chai.id}
-                    className="bg-white rounded-2xl border border-[#E8EAE6] overflow-hidden flex flex-col justify-between hover:shadow-[0_8px_24px_rgba(32,63,45,0.08)] transition-all duration-300 group"
+                    onClick={() => handleViewDetails(chai)}
+                    className="bg-white rounded-2xl border border-[#E8EAE6] overflow-hidden flex flex-col justify-between hover:border-[#203F2D]/30 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(32,63,45,0.08)] transition-all duration-300 group cursor-pointer"
                   >
                     {/* Chai Card Top: Photograph with Badge */}
                     <div className="relative aspect-[4/3] w-full bg-[#EAF0EA] overflow-hidden">
@@ -545,7 +562,7 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
                         <h3 className="font-serif text-lg font-bold text-[#20251F] tracking-tight group-hover:text-[#203F2D] transition-colors">
                           {chai.name}
                         </h3>
-                        <p className="text-xs text-[#666B65] mt-1.5 leading-relaxed">
+                        <p className="text-xs text-[#666B65] mt-1.5 leading-relaxed line-clamp-2">
                           {chai.description}
                         </p>
                       </div>
@@ -553,23 +570,26 @@ export default function Menu({ onNavigate, onAddToCart: _onAddToCart }) {
                       {/* Card Footer: Starting Price & View Details CTA */}
                       <div className="flex items-center justify-between pt-4 mt-3 border-t border-[#F2F4F0]">
                         <div>
-                          <span className="block text-[11px] text-[#8A9088] font-medium leading-none">
+                          <span className="block text-[10px] text-[#8A9088] font-medium uppercase tracking-wider leading-none">
                             Starting from
                           </span>
-                          <span className="text-base font-bold text-[#20251F] tracking-tight">
+                          <span className="text-base font-bold text-[#20251F] tracking-tight mt-0.5 block">
                             ₹{chai.startingPrice}
                           </span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleViewDetails(chai)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleViewDetails(chai);
+                          }}
                           className="bg-[#203F2D] hover:bg-[#294B36] active:scale-95 text-white text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 cursor-pointer shadow-xs hover:shadow-sm"
                         >
                           View Details
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}

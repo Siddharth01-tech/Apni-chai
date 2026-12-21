@@ -257,12 +257,22 @@ function MainApp() {
         <aside
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 bg-[#203F2D] text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium transition-all animate-bounce"
+          className="fixed bottom-6 right-6 z-50 bg-[#203F2D] text-white pl-4 pr-3 py-3 rounded-2xl shadow-xl border border-white/10 flex items-center gap-3 text-sm font-medium animate-fadeIn"
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A7D1B5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
           <span>{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setToastMessage(null);
+              navigate('/cart');
+            }}
+            className="ml-1 px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition-colors cursor-pointer"
+          >
+            View Cart
+          </button>
         </aside>
       )}
 

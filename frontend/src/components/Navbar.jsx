@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/useAuth';
 
 /**
  * Navbar component for Apni Chai:
  * - Brand logo with minimalist Indian chai cup icon
- * - Center links: Home, Menu, About, Orders (Home with active indicator)
+ * - Center links: Home, Menu, Discover, My Orders (with active indicator)
  * - Right utility actions: Search, Login pill button / Profile, Shopping Cart (badge count)
- * - Mobile responsive drawer with toggle
+ * - Mobile responsive drawer with toggle & outside-click / Escape closing
  */
 export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCurrentPath }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -14,6 +14,28 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
   const [searchTerm, setSearchTerm] = useState('');
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') {
+        setProfileDropdownOpen(false);
+        setSearchOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   // Active route helper
   const currentPath = propCurrentPath || (typeof window !== 'undefined' ? window.location.pathname : '/');
@@ -30,7 +52,7 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E8EAE6] transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between h-[72px]">
           
           {/* LEFT: Brand Logo */}
           <div className="flex-shrink-0">
@@ -62,7 +84,7 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
               </div>
 
               {/* Brand Name */}
-              <span className="font-serif font-bold text-2xl text-[#20251F] tracking-tight group-hover:text-[#203F2D] transition-colors">
+              <span className="font-serif font-bold text-[22px] text-[#20251F] tracking-tight group-hover:text-[#203F2D] transition-colors">
                 Apni Chai
               </span>
             </a>
@@ -73,10 +95,10 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
             <a
               href="/"
               onClick={(e) => handleLink('/', e)}
-              className={`relative py-1 text-sm font-medium transition-colors ${
+              className={`relative py-1.5 text-sm font-medium transition-colors ${
                 currentPath === '/'
-                  ? 'text-[#20251F] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#20251F] after:rounded-full'
-                  : 'text-[#20251F]/80 hover:text-[#203F2D]'
+                  ? 'text-[#203F2D] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#203F2D] after:rounded-full'
+                  : 'text-[#20251F]/75 hover:text-[#203F2D]'
               }`}
             >
               Home
@@ -84,10 +106,10 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
             <a
               href="/menu"
               onClick={(e) => handleLink('/menu', e)}
-              className={`relative py-1 text-sm font-medium transition-colors ${
+              className={`relative py-1.5 text-sm font-medium transition-colors ${
                 currentPath === '/menu' || currentPath.startsWith('/menu/')
-                  ? 'text-[#20251F] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#20251F] after:rounded-full'
-                  : 'text-[#20251F]/80 hover:text-[#203F2D]'
+                  ? 'text-[#203F2D] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#203F2D] after:rounded-full'
+                  : 'text-[#20251F]/75 hover:text-[#203F2D]'
               }`}
             >
               Chai Menu
@@ -95,10 +117,10 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
             <a
               href="/about"
               onClick={(e) => handleLink('/about', e)}
-              className={`relative py-1 text-sm font-medium transition-colors ${
+              className={`relative py-1.5 text-sm font-medium transition-colors ${
                 currentPath === '/about'
-                  ? 'text-[#20251F] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#20251F] after:rounded-full'
-                  : 'text-[#20251F]/80 hover:text-[#203F2D]'
+                  ? 'text-[#203F2D] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#203F2D] after:rounded-full'
+                  : 'text-[#20251F]/75 hover:text-[#203F2D]'
               }`}
             >
               Discover
@@ -106,10 +128,10 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
             <a
               href="/orders"
               onClick={(e) => handleLink('/orders', e)}
-              className={`relative py-1 text-sm font-medium transition-colors ${
+              className={`relative py-1.5 text-sm font-medium transition-colors ${
                 currentPath === '/orders'
-                  ? 'text-[#20251F] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#20251F] after:rounded-full'
-                  : 'text-[#20251F]/80 hover:text-[#203F2D]'
+                  ? 'text-[#203F2D] font-semibold after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#203F2D] after:rounded-full'
+                  : 'text-[#20251F]/75 hover:text-[#203F2D]'
               }`}
             >
               My Orders
@@ -117,13 +139,18 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
           </nav>
 
           {/* RIGHT: Actions (Search, Login Pill / Account, Cart, Mobile Toggle) */}
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3.5">
             {/* Search Icon / Toggle */}
             <button
               type="button"
               onClick={() => setSearchOpen(!searchOpen)}
-              className="p-2 text-[#20251F] hover:text-[#203F2D] hover:bg-[#EAF0EA]/60 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#203F2D] cursor-pointer"
+              className={`p-2 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#203F2D] cursor-pointer ${
+                searchOpen
+                  ? 'bg-[#EAF0EA] text-[#203F2D]'
+                  : 'text-[#20251F] hover:text-[#203F2D] hover:bg-[#EAF0EA]/60'
+              }`}
               aria-label="Search chai"
+              aria-expanded={searchOpen}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="11" cy="11" r="8" />
@@ -143,14 +170,16 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
                 <path d="M3 6h18" />
                 <path d="M16 10a4 4 0 0 1-8 0" />
               </svg>
-              <span className="absolute -top-0.5 -right-0.5 w-4.5 h-4.5 bg-[#203F2D] text-white text-[10px] font-bold rounded-full flex items-center justify-center leading-none shadow-sm">
-                {cartCount}
-              </span>
+              {cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[#203F2D] text-white text-[10px] font-bold rounded-full flex items-center justify-center leading-none shadow-sm">
+                  {cartCount}
+                </span>
+              )}
             </a>
 
             {/* Auth State: Login Pill Button or User Profile Pill & Dropdown */}
             {isAuthenticated ? (
-              <div className="relative">
+              <div className="relative" ref={profileMenuRef}>
                 <button
                   type="button"
                   onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
@@ -360,9 +389,17 @@ export default function Navbar({ cartCount = 0, onNavigate, currentPath: propCur
               </svg>
               <button
                 type="submit"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-[#203F2D] text-white text-xs font-medium px-3.5 py-1 rounded-full cursor-pointer"
+                className="bg-[#203F2D] hover:bg-[#294B36] text-white text-xs font-medium px-3.5 py-1.5 rounded-full cursor-pointer transition-colors"
               >
                 Search
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(false)}
+                aria-label="Close search"
+                className="ml-1.5 text-[#666B65] hover:text-[#20251F] p-1 text-xs cursor-pointer"
+              >
+                ✕
               </button>
             </form>
           </div>

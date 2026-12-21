@@ -85,22 +85,22 @@ export default function Home({ onAddToCart, onNavigate }) {
               </p>
 
               {/* Main Heading */}
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[56px] font-semibold text-[#203F2D] leading-[1.14] tracking-tight">
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-[54px] font-bold text-[#203F2D] leading-[1.12] tracking-[-0.03em]">
                 Good Chai Makes <br className="hidden sm:inline" />
                 Every Day Better.
               </h1>
 
               {/* Supporting Subtext */}
               <p className="mt-4 sm:mt-5 text-base sm:text-lg text-[#666B65] max-w-lg leading-relaxed">
-                Sip happiness in every cup, delivered fresh to your door.
+                Sip happiness in every cup, delivered hot and freshly brewed to your door.
               </p>
 
               {/* CTA Buttons */}
-              <div className="mt-8 flex flex-wrap items-center gap-4">
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
                 <a
                   href="/menu"
                   onClick={(e) => handleLink('/menu', e)}
-                  className="inline-flex items-center justify-center gap-2 bg-[#203F2D] hover:bg-[#294B36] active:scale-95 text-white text-sm sm:text-base font-medium px-7 py-3.5 rounded-full transition-all duration-200 shadow-sm hover:shadow group"
+                  className="inline-flex items-center justify-center gap-2 bg-[#203F2D] hover:bg-[#294B36] active:scale-95 text-white text-sm sm:text-base font-semibold px-7 py-3.5 rounded-full transition-all duration-200 shadow-sm hover:shadow group"
                 >
                   <span>Order Now</span>
                   <svg
@@ -122,10 +122,26 @@ export default function Home({ onAddToCart, onNavigate }) {
                 <a
                   href="/menu"
                   onClick={(e) => handleLink('/menu', e)}
-                  className="inline-flex items-center justify-center bg-transparent hover:bg-[#EAF0EA]/60 active:scale-95 text-[#203F2D] border border-[#203F2D] text-sm sm:text-base font-medium px-7 py-3.5 rounded-full transition-all duration-200"
+                  className="inline-flex items-center justify-center bg-transparent hover:bg-[#EAF0EA]/70 active:scale-95 text-[#203F2D] border border-[#203F2D]/35 hover:border-[#203F2D] text-sm sm:text-base font-semibold px-7 py-3.5 rounded-full transition-all duration-200"
                 >
                   Explore Menu
                 </a>
+              </div>
+
+              {/* Quick Trust Strip */}
+              <div className="mt-7 pt-6 border-t border-[#E8EAE6] flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-[#666B65]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#203F2D]" />
+                  Brewed fresh on order
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#203F2D]" />
+                  Free delivery ₹199+
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#203F2D]" />
+                  100% whole spices
+                </span>
               </div>
             </div>
 
@@ -219,7 +235,8 @@ export default function Home({ onAddToCart, onNavigate }) {
               <div className="mt-8">
                 <a
                   href="/about"
-                  className="inline-flex items-center justify-center gap-2 bg-[#203F2D] hover:bg-[#294B36] active:scale-95 text-white text-sm sm:text-base font-medium px-7 py-3.5 rounded-full transition-all duration-200 shadow-sm hover:shadow group"
+                  onClick={(e) => handleLink('/about', e)}
+                  className="inline-flex items-center justify-center gap-2 bg-[#203F2D] hover:bg-[#294B36] active:scale-95 text-white text-sm sm:text-base font-semibold px-7 py-3.5 rounded-full transition-all duration-200 shadow-sm hover:shadow group"
                 >
                   <span>Learn More</span>
                   <svg
@@ -271,16 +288,15 @@ export default function Home({ onAddToCart, onNavigate }) {
               </div>
             </div>
 
-            {/* RIGHT: Exactly THREE simple feature items with green outline icons */}
+            {/* RIGHT: Three structured value-prop cards */}
             <div className="lg:col-span-7">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-6 sm:gap-2 sm:px-4 py-4">
-                
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {/* Feature 1: Fresh & Hot */}
-                <div className="flex flex-col items-center text-center flex-1 w-full">
-                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-[#203F2D] mb-3">
+                <div className="bg-[#FAF8F5] border border-[#E8EAE6] hover:border-[#203F2D]/25 rounded-2xl p-6 flex flex-col items-center text-center transition-all hover:shadow-xs">
+                  <div className="w-12 h-12 rounded-xl bg-[#EAF0EA] flex items-center justify-center text-[#203F2D] mb-3.5">
                     <svg
-                      width="30"
-                      height="30"
+                      width="26"
+                      height="26"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="#203F2D"
@@ -288,7 +304,6 @@ export default function Home({ onAddToCart, onNavigate }) {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      {/* Cup with hot steam */}
                       <path d="M18 8h1a4 4 0 0 1 0 8h-1" />
                       <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" />
                       <line x1="6" y1="1" x2="6" y2="4" />
@@ -296,20 +311,20 @@ export default function Home({ onAddToCart, onNavigate }) {
                       <line x1="14" y1="1" x2="14" y2="4" />
                     </svg>
                   </div>
-                  <span className="text-sm sm:text-base font-medium text-[#20251F]">
+                  <span className="font-serif text-sm font-bold text-[#20251F]">
                     Fresh & Hot
+                  </span>
+                  <span className="text-xs text-[#666B65] mt-1">
+                    Simmered fresh per order
                   </span>
                 </div>
 
-                {/* Vertical Divider 1 */}
-                <div className="hidden sm:block w-[1px] h-14 bg-[#E8EAE6]" aria-hidden="true" />
-
                 {/* Feature 2: Fast Delivery */}
-                <div className="flex flex-col items-center text-center flex-1 w-full">
-                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-[#203F2D] mb-3">
+                <div className="bg-[#FAF8F5] border border-[#E8EAE6] hover:border-[#203F2D]/25 rounded-2xl p-6 flex flex-col items-center text-center transition-all hover:shadow-xs">
+                  <div className="w-12 h-12 rounded-xl bg-[#EAF0EA] flex items-center justify-center text-[#203F2D] mb-3.5">
                     <svg
-                      width="32"
-                      height="32"
+                      width="26"
+                      height="26"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="#203F2D"
@@ -317,31 +332,29 @@ export default function Home({ onAddToCart, onNavigate }) {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      {/* Delivery Scooter */}
                       <circle cx="5.5" cy="17.5" r="2.5" />
                       <circle cx="18.5" cy="17.5" r="2.5" />
                       <path d="M15 6h4l2 5-2 2h-4" />
                       <path d="M9 17h7" />
                       <path d="M12 13h-4l-2.5-4H2" />
                       <path d="M16 11l-2-5H9" />
-                      {/* Cargo Box */}
                       <rect x="3" y="7" width="5" height="5" rx="1" />
                     </svg>
                   </div>
-                  <span className="text-sm sm:text-base font-medium text-[#20251F]">
+                  <span className="font-serif text-sm font-bold text-[#20251F]">
                     Fast Delivery
+                  </span>
+                  <span className="text-xs text-[#666B65] mt-1">
+                    Insulated flasks to your door
                   </span>
                 </div>
 
-                {/* Vertical Divider 2 */}
-                <div className="hidden sm:block w-[1px] h-14 bg-[#E8EAE6]" aria-hidden="true" />
-
                 {/* Feature 3: Secure Payment */}
-                <div className="flex flex-col items-center text-center flex-1 w-full">
-                  <div className="w-12 h-12 rounded-full flex items-center justify-center text-[#203F2D] mb-3">
+                <div className="bg-[#FAF8F5] border border-[#E8EAE6] hover:border-[#203F2D]/25 rounded-2xl p-6 flex flex-col items-center text-center transition-all hover:shadow-xs">
+                  <div className="w-12 h-12 rounded-xl bg-[#EAF0EA] flex items-center justify-center text-[#203F2D] mb-3.5">
                     <svg
-                      width="30"
-                      height="30"
+                      width="26"
+                      height="26"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="#203F2D"
@@ -349,16 +362,17 @@ export default function Home({ onAddToCart, onNavigate }) {
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      {/* Shield with check */}
                       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                       <polyline points="9 12 11.5 14.5 15.5 9.5" />
                     </svg>
                   </div>
-                  <span className="text-sm sm:text-base font-medium text-[#20251F]">
+                  <span className="font-serif text-sm font-bold text-[#20251F]">
                     Secure Payment
                   </span>
+                  <span className="text-xs text-[#666B65] mt-1">
+                    UPI, Cards & Cash on Delivery
+                  </span>
                 </div>
-
               </div>
             </div>
 

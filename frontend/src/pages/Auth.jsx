@@ -277,7 +277,7 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
               <span>Back to Store</span>
             </button>
           ) : (
-            <span className="font-serif italic text-xs sm:text-sm text-[#666B65]">
+            <span className="font-serif font-medium text-xs sm:text-sm text-[#666B65]">
               Har Cup Mein Apnapan.
             </span>
           )}
@@ -329,17 +329,19 @@ export default function Auth({ initialMode = 'login', onNavigate }) {
                 <span>ARTISANAL STEEPED TRADITIONS</span>
               </div>
 
-              {/* Serif Heading */}
-              <h2 className="font-serif text-3xl sm:text-4xl text-white font-medium leading-[1.18] tracking-tight mb-4">
+              {/* Display Heading */}
+              <h2 className="font-serif text-3xl sm:text-4xl text-white font-bold leading-[1.16] tracking-[-0.025em] mb-4">
                 A Better Day Starts with <br />
                 Chai.
               </h2>
 
               {/* Description Subtext */}
-              <p className="text-white/80 text-sm sm:text-base leading-relaxed max-w-sm">
-                {mode === 'login'
-                  ? 'Sign in and get your favourite chai delivered fresh from slow-simmered brass pots to your cup.'
-                  : 'Create an account and get your favourite chai delivered fresh from slow-simmered brass pots to your cup.'}
+              <p className="text-white/85 text-sm sm:text-base leading-relaxed max-w-sm">
+                {mode === 'admin'
+                  ? 'Manage kitchen operations, live orders, user accounts, and the curated chai catalog in one control hub.'
+                  : mode === 'login'
+                    ? 'Sign in and get your favourite chai delivered fresh from slow-simmered brass pots to your cup.'
+                    : 'Create an account and get your favourite chai delivered fresh from slow-simmered brass pots to your cup.'}
               </p>
             </div>
 
