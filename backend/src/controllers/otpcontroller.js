@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const Otp = require("../models/otp");
 const User = require("../models/user");
 const jwt = require("jsonwebtoken");
+const { getRefreshCookieOptions } = require("../utils/cookies");
 
 /**
  * Generate 6-digit numeric OTP.
@@ -14,13 +15,7 @@ const hashToken = (token) => {
   return crypto.createHash("sha256").update(token).digest("hex");
 };
 
-const getCookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.COOKIE_SAME_SITE || "lax",
-  path: "/api/v1/auth",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-});
+const getCookieOptions = getRefreshCookieOptions;
 
 /**
  * Generate JWT access + refresh tokens for OTP-based quick login.

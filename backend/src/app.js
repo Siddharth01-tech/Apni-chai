@@ -22,29 +22,52 @@ const uploadRoutes = require("./routes/uploadroutes");
 
 const app = express();
 
-// Security headers.
-app.use(helmet());
+// Trust first reverse-proxy hop (Render / Vercel / Nginx) so IP rate limits & secure cookies work accurately.
+app.set("trust proxy", 1);
 
-// CORS configuration (supports configured CLIENT_URL and local Vite dev origins).
-const configuredOrigins = (process.env.CLIENT_URL || "")
+// Security headers (allow cross-origin API & media reads from deployed frontend).
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
+
+// CORS configuration: normalizes configured CLIENT_URL / ALLOWED_ORIGINS, allows project Vercel domains,
+// and permits localhost origins in non-production environments.
+const normalizeOrigin = (url) => url.trim().replace(/\/+$/, "");
+
+const configuredOrigins = [
+  process.env.CLIENT_URL || "",
+  process.env.ALLOWED_ORIGINS || "",
+]
+  .join(",")
   .split(",")
-  .map((o) => o.trim())
+  .map(normalizeOrigin)
   .filter(Boolean);
+
+const isAllowedVercelPreview = (origin) =>
+  /^https:\/\/apni-chai(?:-[a-z0-9-]+)*\.vercel\.app$/i.test(origin);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
-      if (configuredOrigins.includes(origin)) return callback(null, true);
+      const normalized = normalizeOrigin(origin);
+      if (configuredOrigins.includes(normalized)) return callback(null, true);
+      if (isAllowedVercelPreview(normalized)) return callback(null, true);
       if (
         process.env.NODE_ENV !== "production" &&
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalized)
       ) {
         return callback(null, true);
       }
-      return callback(new Error("Not allowed by CORS"));
+      const corsErr = new Error(`Not allowed by CORS: ${origin}`);
+      corsErr.status = 403;
+      return callback(corsErr);
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
@@ -62,7 +85,15 @@ app.use(
 // Read HTTP-only cookies.
 app.use(cookieParser());
 
-// Health check route.
+// Root & health check routes.
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Apni Chai API is running.",
+    health: "/api/v1/health",
+  });
+});
+
 app.get("/api/v1/health", (req, res) => {
   res.status(200).json({
     success: true,

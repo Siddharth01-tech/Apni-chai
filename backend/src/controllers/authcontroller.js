@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { getAdminCredentials, ensureAdminUser } = require("../utils/seedadmin");
+const { getRefreshCookieOptions } = require("../utils/cookies");
 
 // Hash refresh tokens before storing them in MongoDB.
 const hashToken = (token) => {
@@ -34,13 +35,7 @@ const generateTokens = (user) => {
 };
 
 // Refresh token cookie configuration.
-const getCookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.COOKIE_SAME_SITE || "lax",
-  path: "/api/v1/auth",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-});
+const getCookieOptions = getRefreshCookieOptions;
 
 // Remove sensitive fields from user response.
 const sanitizeUser = (user) => {

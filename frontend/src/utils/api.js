@@ -1,11 +1,13 @@
 /**
  * Shared API configuration and helper utilities for Apni Chai frontend.
  */
+const stripTrailingSlash = (url) => (url ? url.trim().replace(/\/+$/, '') : '');
+
+const envApiUrl = stripTrailingSlash(import.meta.env.VITE_API_URL);
+const envBackendUrl = stripTrailingSlash(import.meta.env.VITE_BACKEND_URL);
+
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.VITE_BACKEND_URL
-    ? `${import.meta.env.VITE_BACKEND_URL}/api/v1`
-    : '/api/v1');
+  envApiUrl || (envBackendUrl ? `${envBackendUrl}/api/v1` : '/api/v1');
 
 /**
  * Formats network/API errors into clear user-facing messages.
